@@ -7,6 +7,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
+Route::get('opcache-reset', function() {
+    if (function_exists('opcache_reset')) {
+        opcache_reset();
+        return response()->json(['message' => 'OPcache reset successfully.']);
+    } else {
+        return response()->json(['message' => 'OPcache is not enabled.'], 400);
+    }
+})->name('opcache.reset');
+
 Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class])
     ->group(function () {

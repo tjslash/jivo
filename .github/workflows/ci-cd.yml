@@ -171,3 +171,16 @@ jobs:
             echo "Active path:     $RELEASE_DIR"
             echo "Current symlink: $(readlink -f "$APP_DIR/current")"
             echo "=========================================="
+
+      # Очищаем кеш OPcache
+      - name: Reset OPcache via HTTP
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            URL="${{ vars.SITE_URL }}/opcache-reset"
+            echo "🔄 Resetting OPcache..."
+            curl -sS "$URL" || echo "⚠️  OPcache reset failed"
