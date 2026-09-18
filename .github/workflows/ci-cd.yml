@@ -92,8 +92,11 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
+          envs: PHP_BIN
           script: |
             set -e
+
+            PHP_BIN="${PHP_BIN:-/opt/php85/bin/php}"
 
             APP_DIR="${{ vars.DEPLOY_PATH }}"
             RELEASE_DIR="$APP_DIR/releases/${{ steps.release.outputs.name }}"
@@ -135,21 +138,21 @@ jobs:
 
             # Очистка кэша Laravel (на случай, если что-то закешировалось со старого релиза)
             cd "$RELEASE_DIR"
-            php artisan optimize:clear || true
+            $PHP_BIN artisan optimize:clear || true
             echo "✅ Cache cleared"
 
             # Миграции (--force для production)
-            php artisan migrate --force || true
+            $PHP_BIN artisan migrate --force || true
             echo "✅ Migration completed"
 
             # Кэширование конфигов и роутов
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
+            $PHP_BIN artisan config:cache
+            $PHP_BIN artisan route:cache
+            $PHP_BIN artisan view:cache
             echo "✅ Cache config/route/view cleared"
 
             # Симлинк storage:link
-            php artisan storage:link || true
+            $PHP_BIN artisan storage:link || true
             echo "✅ Storage link set"
 
             # Атомарно переключаем current
