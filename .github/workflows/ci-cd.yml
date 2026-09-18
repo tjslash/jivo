@@ -133,7 +133,7 @@ jobs:
 
             # Права на bootstrap/cache и storage
             chmod -R 775 "$RELEASE_DIR/storage" "$RELEASE_DIR/bootstrap/cache" 2>/dev/null || true
-            chown -R ${{ secrets.SSH_USER }}:${{ secrets.SSH_USER }} "$RELEASE_DIR" 2>/dev/null || true
+            chown -R ${{ secrets.SSH_USER }}:${{ secrets.SSH_USER }} "$RELEASE_DIR"
             echo "✅ Permissions set"
 
             # Очистка кэша Laravel (на случай, если что-то закешировалось со старого релиза)
