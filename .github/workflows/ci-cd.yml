@@ -1,0 +1,170 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Целевое окружение'
+        required: true
+        default: 'PRODUCTION'
+        type: choice
+        options:
+          - PRODUCTION
+          - DEVELOPMENT
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Установка PHP и Composer на раннере
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, intl, gd, mysqli, pdo_mysql, zip, curl, xml, dom, simplexml, bcmath
+          tools: composer:v2
+          coverage: none
+
+      # Кэш Composer для ускорения
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: composer-
+
+      # Установка зависимостей и сборка фронтенда на раннере
+      - name: Install dependencies and build assets
+        run: |
+          composer install --no-dev --no-interaction --no-progress --optimize-autoloader --prefer-dist
+          if [ -f package.json ]; then
+            npm ci
+            npm run build
+          fi
+
+      # Генерируем временную метку для имени релиза
+      - name: Set release name
+        id: release
+        run: |
+          RELEASE_NAME="$(date +'%Y%m%d%H%M%S')"
+          echo "name=$RELEASE_NAME" >> $GITHUB_OUTPUT
+          echo "📦 Release name: $RELEASE_NAME"
+          echo "🌍 Environment:  ${{ inputs.environment }}"
+
+      # Показываем итоговую информацию о деплое
+      - name: Show deploy info
+        run: |
+          echo "=========================================="
+          echo "🚀 DEPLOY INFORMATION"
+          echo "=========================================="
+          echo "Release name:    ${{ steps.release.outputs.name }}"
+          echo "Environment:     ${{ inputs.environment }}"
+          echo "Repository:      ${{ github.repository }}"
+          echo "Branch:          ${{ github.ref_name }}"
+          echo "Commit SHA:      ${{ github.sha }}"
+          echo "Triggered by:    ${{ github.actor }}"
+          echo "=========================================="
+
+      # Копируем файлы в новый каталог релиза на сервере
+      - name: Upload new release
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: "./"
+          target: ${{ vars.DEPLOY_PATH }}/releases/${{ steps.release.outputs.name }}
+          overwrite: true
+          strip_components: 0
+          rm: false
+
+      # Активируем релиз и очищаем старые версии
+      - name: Activate release, run migrations and cleanup
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            set -e
+
+            APP_DIR="${{ vars.DEPLOY_PATH }}"
+            RELEASE_DIR="$APP_DIR/releases/${{ steps.release.outputs.name }}"
+
+            if [ ! -d "$RELEASE_DIR" ]; then
+              echo "❌ Release directory not found: $RELEASE_DIR"
+              exit 1
+            fi
+
+            # Симлинки на shared (сохраняются между релизами)
+            if [ ! -d "$APP_DIR/shared" ]; then
+              mkdir -p "$APP_DIR/shared"
+            fi
+
+            # .env: если в shared нет — берём из релиза или из .env.example
+            if [ ! -f "$APP_DIR/shared/.env" ]; then
+              if [ -f "$RELEASE_DIR/.env" ]; then
+                cp "$RELEASE_DIR/.env" "$APP_DIR/shared/.env"
+              elif [ -f "$RELEASE_DIR/.env.example" ]; then
+                cp "$RELEASE_DIR/.env.example" "$APP_DIR/shared/.env"
+              fi
+            fi
+
+            # storage: выносим в shared
+            mkdir -p "$APP_DIR/shared/storage"
+            if [ -d "$RELEASE_DIR/storage" ]; then
+              cp -rn "$RELEASE_DIR/storage/." "$APP_DIR/shared/storage/" 2>/dev/null || true
+              rm -rf "$RELEASE_DIR/storage"
+            fi
+
+            ln -sfn "$APP_DIR/shared/.env" "$RELEASE_DIR/.env"
+            ln -sfn "$APP_DIR/shared/storage" "$RELEASE_DIR/storage"
+            echo "✅ Symlinks to shared created"
+
+            # Права на bootstrap/cache и storage
+            chmod -R 775 "$RELEASE_DIR/storage" "$RELEASE_DIR/bootstrap/cache" 2>/dev/null || true
+            chown -R ${{ secrets.SSH_USER }}:${{ secrets.SSH_USER }} "$RELEASE_DIR" 2>/dev/null || true
+            echo "✅ Permissions set"
+
+            # Очистка кэша Laravel (на случай, если что-то закешировалось со старого релиза)
+            cd "$RELEASE_DIR"
+            php artisan optimize:clear || true
+            echo "✅ Cache cleared"
+
+            # Миграции (--force для production)
+            php artisan migrate --force || true
+            echo "✅ Migration completed"
+
+            # Кэширование конфигов и роутов
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            echo "✅ Cache config/route/view cleared"
+
+            # Симлинк storage:link
+            php artisan storage:link || true
+            echo "✅ Storage link set"
+
+            # Атомарно переключаем current
+            ln -sfn "$RELEASE_DIR" "$APP_DIR/current"
+            echo "✅ Current symlink switched to: $RELEASE_DIR"
+
+            # Чистим старые релизы (оставляем 10)
+            cd "$APP_DIR/releases"
+            ls -1dt */ | tail -n +11 | xargs -r rm -rf
+            echo "🧹 Old releases cleaned up"
+
+            echo "=========================================="
+            echo "✅ DEPLOY COMPLETED"
+            echo "=========================================="
+            echo "Active release:  $RELEASE_NAME"
+            echo "Active path:     $RELEASE_DIR"
+            echo "Current symlink: $(readlink -f "$APP_DIR/current")"
+            echo "=========================================="

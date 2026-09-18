@@ -1,0 +1,130 @@
+name: Rollback Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Целевое окружение'
+        required: true
+        default: 'DEVELOPMENT'
+        type: choice
+        options:
+          - PRODUCTION
+          - DEVELOPMENT
+      release:
+        description: 'Имя релиза для отката (например, 20260914073037). Оставьте пустым для отката на предыдущий.'
+        required: false
+        default: ''
+      list_only:
+        description: 'Только показать список релизов (без отката)'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      # Показываем список доступных релизов
+      - name: List available releases
+        id: list
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            APP_DIR="${{ secrets.DEPLOY_PATH }}"
+            echo "=== Available releases (newest first) ==="
+            ls -1dt "$APP_DIR"/releases/*/ 2>/dev/null | head -20 | while read dir; do
+              name=$(basename "$dir")
+              marker=""
+              if [ "$(readlink -f "$APP_DIR/current")" = "$(readlink -f "$dir")" ]; then
+                marker=" <-- CURRENT"
+              fi
+              echo "$name$marker"
+            done
+
+      # Выполняем откат
+      - name: Perform rollback
+        if: ${{ inputs.list_only == false }}
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            set -e
+
+            APP_DIR="${{ secrets.DEPLOY_PATH }}"
+            RELEASES_DIR="$APP_DIR/releases"
+            CURRENT_LINK="$APP_DIR/current"
+            TARGET="${{ inputs.release }}"
+
+            if [ ! -d "$RELEASES_DIR" ]; then
+              echo "❌ Releases directory not found: $RELEASES_DIR"
+              exit 1
+            fi
+
+            # Если релиз не указан — берём предыдущий относительно current
+            if [ -z "$TARGET" ]; then
+              current_target=$(readlink -f "$CURRENT_LINK")
+
+              releases=($(ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null))
+
+              if [ ${#releases[@]} -lt 2 ]; then
+                echo "❌ Недостаточно релизов для отката (найдено: ${#releases[@]})"
+                exit 1
+              fi
+
+              for release in "${releases[@]}"; do
+                if [ "$(readlink -f "$release")" != "$current_target" ]; then
+                  TARGET=$(basename "$release")
+                  break
+                fi
+              done
+
+              if [ -z "$TARGET" ]; then
+                echo "❌ Предыдущий релиз не найден"
+                exit 1
+              fi
+            fi
+
+            TARGET_DIR="$RELEASES_DIR/$TARGET"
+
+            if [ ! -d "$TARGET_DIR" ]; then
+              echo "❌ Release not found: $TARGET_DIR"
+              echo "Доступные релизы:"
+              ls -1dt "$RELEASES_DIR"/*/ | head -20
+              exit 1
+            fi
+
+            echo "=== Rollback ==="
+            echo "Current: $(readlink -f "$CURRENT_LINK")"
+            echo "Target:  $TARGET_DIR"
+
+            # Переключаем симлинк
+            ln -sfn "$TARGET_DIR" "$CURRENT_LINK"
+
+            # Сбрасываем кэш автозагрузки
+            rm -f "$TARGET_DIR/administrator/cache/autoload_psr4.php"
+
+            echo "✅ Rollback завершён. Текущий релиз: $TARGET"
+            ls -la "$CURRENT_LINK"
+
+      # Очищаем кеш OPcache
+      - name: Reset OPcache via HTTP
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            URL="${{ vars.SITE_URL }}/opcache-reset.php"
+            echo "🔄 Resetting OPcache..."
+            curl -sS "$URL" || echo "⚠️  OPcache reset failed"
