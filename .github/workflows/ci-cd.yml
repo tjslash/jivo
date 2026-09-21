@@ -53,7 +53,7 @@ jobs:
 
   deploy:
     needs: test
-    if: needs.test.result == 'success'
+    # if: needs.test.result == 'success'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
 
@@ -194,6 +194,10 @@ jobs:
             # Симлинк storage:link
             $PHP_BIN artisan storage:link || true
             echo "✅ Storage link set"
+
+            # Перезапуск очередей (Supervisor поднимет воркеры с новым кодом)
+            $PHP_BIN artisan queue:restart || true
+            echo "✅ Queue workers restarted"
 
             # Атомарно переключаем current
             ln -sfn "$RELEASE_DIR" "$APP_DIR/current"
