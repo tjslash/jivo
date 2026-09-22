@@ -16,7 +16,6 @@
         </div>
         @vite([
             'resources/css/app.css', 
-            'resources/css/xdream.css',
             'resources/js/app.ts',
         ])
     </body>
