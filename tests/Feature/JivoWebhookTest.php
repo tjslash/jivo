@@ -1,7 +1,13 @@
 <?php
 
 use App\Events\JivoWebhookReceived;
+use App\Models\JivoChat;
+use App\Models\JivoClient;
+use App\Services\Jivo\JivoWebhookProcessor;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+
+uses(RefreshDatabase::class);
 
 it('returns ok for a Jivo webhook and dispatches the processing event', function () {
     Event::fake();
@@ -54,4 +60,28 @@ it('returns ok for a Jivo webhook and dispatches the processing event', function
         JivoWebhookReceived::class,
         fn (JivoWebhookReceived $event) => $event->payload['chat_id'] === 'chat-123'
     );
+});
+
+it('does not duplicate a chat when the accepted webhook is delivered repeatedly', function () {
+    $payload = [
+        'event_name' => 'chat_accepted',
+        'chat_id' => 22115,
+        'event_timestamp' => now()->timestamp,
+        'visitor' => [
+            'number' => 'client-22115',
+            'name' => 'Иван Иванов',
+        ],
+        'session' => [],
+        'page' => [],
+        'agent' => [],
+        'assigned_agent' => [],
+    ];
+
+    $processor = app(JivoWebhookProcessor::class);
+
+    $processor->handle($payload);
+    $processor->handle($payload);
+
+    expect(JivoClient::query()->count())->toBe(1)
+        ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
 });
