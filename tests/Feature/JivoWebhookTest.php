@@ -43,7 +43,7 @@ it('returns ok for a Jivo webhook and dispatches the processing event', function
         ],
     ];
 
-    $response = $this->postJson('/api/webhook', $payload);
+    $response = $this->postJson('/api/v1/jivo/webhook', $payload);
 
     $response->assertOk()
         ->assertJson([

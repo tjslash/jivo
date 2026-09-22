@@ -13,7 +13,9 @@ class JivoWebhookReceived
     /**
      * Создаёт событие Jivo webhook.
      */
-    public function __construct(public array $payload)
+    public function __construct(
+        public array $payload
+    )
     {
         //
     }
