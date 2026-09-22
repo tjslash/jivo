@@ -136,7 +136,7 @@ return [
         ],
 
         'jivo' => [
-            'driver' => 'daily',
+            'driver' => env('LOG_JIVO_DRIVER', 'daily'),
             'path' => storage_path('logs/jivo/jivo.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 30),

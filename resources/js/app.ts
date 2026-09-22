@@ -1,34 +1,29 @@
-import { createInertiaApp } from '@inertiajs/vue3';
-import { initializeTheme } from '@/composables/useAppearance';
-import AppLayout from '@/layouts/AppLayout.vue';
-import AuthLayout from '@/layouts/AuthLayout.vue';
-import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { initializeFlashToast } from '@/lib/flashToast';
+import { createApp } from 'vue';
+import ChatMessages from './components/ChatMessages.vue';
+import ChatSidebar from './components/ChatSidebar.vue';
+import ChatComposer from './components/ChatComposer.vue';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const sidebar = document.querySelector<HTMLElement>('#chat-sidebar-app');
 
-void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => {
-        switch (true) {
-            case name === 'Welcome':
-                return null;
-            case name.startsWith('auth/'):
-                return AuthLayout;
-            case name.startsWith('settings/'):
-            case name.startsWith('teams/'):
-                return [AppLayout, SettingsLayout];
-            default:
-                return AppLayout;
-        }
-    },
-    progress: {
-        color: '#4B5563',
-    },
-});
+if (sidebar?.dataset.apiUrl) {
+    createApp(ChatSidebar, {
+        apiUrl: sidebar.dataset.apiUrl,
+    }).mount(sidebar);
+}
 
-// This will set light / dark mode on page load...
-initializeTheme();
+const composer = document.querySelector<HTMLElement>('#chat-composer-app');
 
-// This will listen for flash toast data from the server...
-initializeFlashToast();
+if (composer?.dataset.sendUrl) {
+    createApp(ChatComposer, {
+        sendUrlTemplate: composer.dataset.sendUrl,
+    }).mount(composer);
+}
+
+const messages = document.querySelector<HTMLElement>('#chat-messages-app');
+
+if (messages?.dataset.apiUrl) {
+    createApp(ChatMessages, {
+        apiUrlTemplate: messages.dataset.apiUrl,
+        retryUrlTemplate: messages.dataset.retryUrl ?? '',
+    }).mount(messages);
+}

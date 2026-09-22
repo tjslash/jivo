@@ -66,11 +66,9 @@ class JivoChat extends Model
 
     /**
      * Возвращает все сообщения, связанные с чатом.
-     *
-     * @return HasMany
      */
-    // public function messages(): HasMany
-    // {
-    //     return $this->hasMany(JivoMessage::class, 'jivo_chat_id');
-    // }
+    public function messages(): HasMany
+    {
+        return $this->hasMany(JivoMessage::class, 'jivo_chat_id');
+    }
 }
