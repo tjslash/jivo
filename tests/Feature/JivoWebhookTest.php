@@ -6,6 +6,7 @@ use App\Models\JivoClient;
 use App\Services\Jivo\JivoWebhookProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -84,4 +85,29 @@ it('does not duplicate a chat when the accepted webhook is delivered repeatedly'
 
     expect(JivoClient::query()->count())->toBe(1)
         ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
+});
+
+it('saves a chat when the accepted webhook contains a long page URL', function () {
+    $pageUrl = 'https://example.com/catalog/product?'.http_build_query([
+        'utm_term' => Str::random(280),
+        'yclid' => Str::random(180),
+    ]);
+    $payload = [
+        'event_name' => 'chat_accepted',
+        'chat_id' => 22128,
+        'event_timestamp' => now()->timestamp,
+        'visitor' => ['number' => 'client-22128'],
+        'session' => [],
+        'page' => [
+            'url' => $pageUrl,
+            'title' => 'Страница товара',
+        ],
+        'agent' => [],
+        'assigned_agent' => [],
+    ];
+
+    app(JivoWebhookProcessor::class)->handle($payload);
+
+    expect(JivoChat::query()->where('jivo_chat_id', 22128)->value('page_url'))
+        ->toBe($pageUrl);
 });
