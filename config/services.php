@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'jivo' => [
+        'public_id' => env('JIVO_PUBLIC_ID'),
+        'random_string' => env('JIVO_RANDOM_STRING'),
+    ],
 ];
