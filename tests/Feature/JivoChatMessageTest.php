@@ -7,8 +7,10 @@ use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use App\Services\Jivo\JivoChatProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Mockery;
 
 uses(RefreshDatabase::class);
 
@@ -123,15 +125,25 @@ it('creates one outgoing message before dispatching the send event', function ()
 });
 
 it('saves an outgoing message as undelivered when Jivo rejects it', function () {
-    Http::fake([
-        'https://wh.jivosite.com/*' => Http::response([], 500),
-    ]);
-
     $chat = JivoChat::create([
         'jivo_chat_id' => 45,
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
+
+    Http::shouldReceive('post')
+        ->once()
+        ->withArgs(function (string $url, array $payload): bool {
+            return $url === 'https://joint.jivosite.com//public-channel'
+                && $payload['message']['text'] === 'Не доставлено';
+        })
+        ->andReturn(
+            Mockery::mock(Response::class)
+                ->shouldReceive('successful')
+                ->once()
+                ->andReturnFalse()
+                ->getMock(),
+        );
 
     app(JivoChatProcessor::class)->send($chat, 'Не доставлено');
 
@@ -142,15 +154,25 @@ it('saves an outgoing message as undelivered when Jivo rejects it', function () 
 });
 
 it('marks an outgoing message as delivered after successful Jivo response', function () {
-    Http::fake([
-        'https://wh.jivosite.com/*' => Http::response(['result' => 'ok']),
-    ]);
-
     $chat = JivoChat::create([
         'jivo_chat_id' => 46,
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
+
+    Http::shouldReceive('post')
+        ->once()
+        ->withArgs(function (string $url, array $payload): bool {
+            return $url === 'https://joint.jivosite.com//public-channel'
+                && $payload['message']['text'] === 'Доставлено';
+        })
+        ->andReturn(
+            Mockery::mock(Response::class)
+                ->shouldReceive('successful')
+                ->once()
+                ->andReturnTrue()
+                ->getMock(),
+        );
 
     app(JivoChatProcessor::class)->send($chat, 'Доставлено');
 

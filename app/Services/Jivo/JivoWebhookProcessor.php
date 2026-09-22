@@ -54,21 +54,35 @@ class JivoWebhookProcessor
             $agent = $payload['agent'] ?? [];
             $assignedAgent = $payload['assigned_agent'] ?? [];
 
-            $client = JivoClient::updateOrCreate(
-                ['jivo_client_id' => (string) ($visitor['number'] ?? uniqid('jivo_'))],
-                [
-                    'name' => $visitor['name'] ?? null,
-                    'email' => $visitor['email'] ?? null,
-                    'phone' => $visitor['phone'] ?? null,
-                    'description' => $visitor['description'] ?? null,
-                    'chats_count' => $visitor['chats_count'] ?? 0,
-                    'assigned_agent_id' => $assignedAgent['id'] ?? null,
-                    'assigned_agent_name' => $assignedAgent['name'] ?? null,
-                    'assigned_agent_email' => $assignedAgent['email'] ?? null,
-                ],
-            );
+            $now = now();
+            $clientId = (string) ($visitor['number'] ?? uniqid('jivo_'));
+            $clientData = [
+                'jivo_client_id' => $clientId,
+                'name' => $visitor['name'] ?? null,
+                'email' => $visitor['email'] ?? null,
+                'phone' => $visitor['phone'] ?? null,
+                'description' => $visitor['description'] ?? null,
+                'chats_count' => $visitor['chats_count'] ?? 0,
+                'assigned_agent_id' => $assignedAgent['id'] ?? null,
+                'assigned_agent_name' => $assignedAgent['name'] ?? null,
+                'assigned_agent_email' => $assignedAgent['email'] ?? null,
+                'updated_at' => $now,
+                'created_at' => $now,
+            ];
 
-            JivoChat::create([
+            JivoClient::query()->upsert(
+                [$clientData],
+                ['jivo_client_id'],
+                array_keys(array_diff_key($clientData, [
+                    'jivo_client_id' => true,
+                    'created_at' => true,
+                ])),
+            );
+            $client = JivoClient::query()
+                ->where('jivo_client_id', $clientId)
+                ->firstOrFail();
+
+            $chatData = [
                 'jivo_chat_id' => $payload['chat_id'],
                 'jivo_client_id' => $client->id,
                 'page_url' => $page['url'] ?? null,
@@ -86,7 +100,15 @@ class JivoWebhookProcessor
                 'agent_email' => $agent['email'] ?? null,
                 'status' => 'accepted',
                 'accepted_at' => Carbon::createFromTimestamp($payload['event_timestamp'] ?? now()->timestamp),
-            ]);
+                'updated_at' => $now,
+                'created_at' => $now,
+            ];
+
+            JivoChat::query()->upsert(
+                [$chatData],
+                ['jivo_chat_id'],
+                array_keys(array_diff_key($chatData, ['jivo_chat_id' => true, 'created_at' => true])),
+            );
         });
     }
 
