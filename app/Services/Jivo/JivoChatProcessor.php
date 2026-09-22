@@ -2,9 +2,12 @@
 
 namespace App\Services\Jivo;
 
+use App\Events\JivoMessageCreated;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -36,14 +39,17 @@ class JivoChatProcessor
             return;
         }
 
-        JivoMessage::create([
+        $message = JivoMessage::create([
             'jivo_chat_id' => $chat->id,
             'jivo_message_id' => $payload['message']['id'] ?? Str::uuid()->toString(),
             'text' => $messageText,
             'direction' => 'incoming',
+            'delivered' => true,
             'timestamp' => $payload['message']['date'] ?? now()->timestamp,
             'meta' => $payload['sender'] ?? [],
         ]);
+
+        broadcast(new JivoMessageCreated($message));
     }
 
     /**
@@ -52,12 +58,17 @@ class JivoChatProcessor
      * @param  JivoChat  $chat  Чат, в который отправляется сообщение.
      * @param  string  $text  Текст сообщения.
      * @param  array<string, mixed>  $agent  Данные оператора-отправителя.
+     * @param  JivoMessage|null  $message  Существующее сообщение для повторной отправки.
      */
-    public function send(JivoChat $chat, string $text, array $agent = []): void
-    {
+    public function send(
+        JivoChat $chat,
+        string $text,
+        array $agent = [],
+        ?JivoMessage $message = null,
+    ): void {
         $publicId = $chat->meta['public_id'] ?? config('services.jivo.public_id');
         $randomString = config('services.jivo.random_string');
-        $messageId = Str::uuid()->toString();
+        $messageId = $message?->jivo_message_id ?? Str::uuid()->toString();
         $timestamp = now()->timestamp;
 
         $payload = [
@@ -77,22 +88,41 @@ class JivoChatProcessor
             ],
         ];
 
-        $response = Http::post(
-            "https://wh.jivosite.com/{$randomString}/{$publicId}",
-            $payload,
+        $message ??= JivoMessage::firstOrCreate(
+            ['jivo_message_id' => $messageId],
+            [
+                'jivo_chat_id' => $chat->id,
+                'text' => $text,
+                'direction' => 'outgoing',
+                'delivered' => false,
+                'timestamp' => $timestamp,
+                'meta' => ['agent' => $agent],
+            ],
         );
 
-        if (! $response->successful()) {
+        try {
+            $response = Http::post(
+                "https://wh.jivosite.com/{$randomString}/{$publicId}",
+                $payload,
+            );
+        } catch (ConnectionException $exception) {
+            Log::channel('jivo')->error('Jivo message delivery failed', [
+                'message_id' => $message->id,
+                'exception' => $exception->getMessage(),
+            ]);
+
+            $message->update(['delivered' => false]);
+            broadcast(new JivoMessageCreated($message->fresh()));
+
             return;
         }
 
-        JivoMessage::create([
-            'jivo_chat_id' => $chat->id,
-            'jivo_message_id' => $messageId,
-            'text' => $text,
-            'direction' => 'outgoing',
+        $message->update([
+            'delivered' => $response->successful(),
             'timestamp' => $timestamp,
             'meta' => ['agent' => $agent],
         ]);
+
+        broadcast(new JivoMessageCreated($message->fresh()));
     }
 }

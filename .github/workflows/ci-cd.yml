@@ -38,8 +38,13 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
       - name: Install frontend dependencies and build assets
-        if: hashFiles('package.json') != ''
         run: |
           npm ci
           npm run build
@@ -75,6 +80,12 @@ jobs:
           path: vendor
           key: composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: composer-
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
 
       # Установка зависимостей и сборка фронтенда на раннере
       - name: Install dependencies and build assets
@@ -193,13 +204,70 @@ jobs:
             $PHP_BIN artisan storage:link || true
             echo "✅ Storage link set"
 
-            # Перезапуск очередей (Supervisor поднимет воркеры с новым кодом)
-            $PHP_BIN artisan queue:restart || true
-            echo "✅ Queue workers restarted"
-
             # Атомарно переключаем current
             ln -sfn "$RELEASE_DIR" "$APP_DIR/current"
             echo "✅ Current symlink switched to: $RELEASE_DIR"
+
+            # Перезапускаем queue worker на активном релизе.
+            QUEUE_PID_FILE="$APP_DIR/shared/queue-worker.pid"
+            QUEUE_LOG_FILE="$APP_DIR/shared/queue-worker.log"
+
+            if [ -f "$QUEUE_PID_FILE" ]; then
+              QUEUE_PID="$(cat "$QUEUE_PID_FILE")"
+              if [ -n "$QUEUE_PID" ] && kill -0 "$QUEUE_PID" 2>/dev/null; then
+                kill "$QUEUE_PID" || true
+                for _ in 1 2 3 4 5; do
+                  kill -0 "$QUEUE_PID" 2>/dev/null || break
+                  sleep 1
+                done
+              fi
+              rm -f "$QUEUE_PID_FILE"
+            fi
+
+            cd "$APP_DIR/current"
+            nohup "$PHP_BIN" artisan queue:work \
+              --sleep=3 \
+              --tries=3 \
+              --timeout=85 \
+              --no-interaction \
+              >> "$QUEUE_LOG_FILE" 2>&1 < /dev/null &
+            QUEUE_PID="$!"
+            echo "$QUEUE_PID" > "$QUEUE_PID_FILE"
+            sleep 2
+
+            if ! kill -0 "$QUEUE_PID" 2>/dev/null; then
+              echo "❌ Queue worker failed to start. See $QUEUE_LOG_FILE"
+              exit 1
+            fi
+            echo "✅ Queue worker started with PID $QUEUE_PID"
+
+            # Перезапускаем Reverb на активном релизе.
+            REVERB_PID_FILE="$APP_DIR/shared/reverb.pid"
+            REVERB_LOG_FILE="$APP_DIR/shared/reverb.log"
+
+            if [ -f "$REVERB_PID_FILE" ]; then
+              REVERB_PID="$(cat "$REVERB_PID_FILE")"
+              if [ -n "$REVERB_PID" ] && kill -0 "$REVERB_PID" 2>/dev/null; then
+                kill "$REVERB_PID" || true
+                for _ in 1 2 3 4 5; do
+                  kill -0 "$REVERB_PID" 2>/dev/null || break
+                  sleep 1
+                done
+              fi
+              rm -f "$REVERB_PID_FILE"
+            fi
+
+            nohup "$PHP_BIN" artisan reverb:start --no-interaction \
+              >> "$REVERB_LOG_FILE" 2>&1 < /dev/null &
+            REVERB_PID="$!"
+            echo "$REVERB_PID" > "$REVERB_PID_FILE"
+            sleep 2
+
+            if ! kill -0 "$REVERB_PID" 2>/dev/null; then
+              echo "❌ Reverb failed to start. See $REVERB_LOG_FILE"
+              exit 1
+            fi
+            echo "✅ Reverb started with PID $REVERB_PID"
 
             # Чистим старые релизы (оставляем 10)
             cd "$APP_DIR/releases"

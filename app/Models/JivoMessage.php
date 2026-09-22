@@ -30,6 +30,7 @@ class JivoMessage extends Model
         'text',
         'attachment_url',
         'direction',
+        'delivered',
         'sender_id',
         'sender_name',
         'agent_id',
@@ -46,6 +47,7 @@ class JivoMessage extends Model
         'meta' => 'array',
         'timestamp' => 'integer',
         'agent_id' => 'integer',
+        'delivered' => 'boolean',
     ];
 
     /**
@@ -62,7 +64,7 @@ class JivoMessage extends Model
      * Скоуп для выборки входящих сообщений (direction = 'incoming').
      *
      * @param  Builder  $query  Построитель запроса Eloquent.
-     * @return Builder          Возвращает тот же построитель для цепочек вызовов.
+     * @return Builder Возвращает тот же построитель для цепочек вызовов.
      */
     public function scopeIncoming(Builder $query): Builder
     {
@@ -73,7 +75,7 @@ class JivoMessage extends Model
      * Скоуп для выборки исходящих сообщений (direction = 'outgoing').
      *
      * @param  Builder  $query  Построитель запроса Eloquent.
-     * @return Builder          Возвращает тот же построитель для цепочек вызовов.
+     * @return Builder Возвращает тот же построитель для цепочек вызовов.
      */
     public function scopeOutgoing(Builder $query): Builder
     {

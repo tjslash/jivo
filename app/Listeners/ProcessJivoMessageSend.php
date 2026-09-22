@@ -28,6 +28,11 @@ class ProcessJivoMessageSend implements ShouldQueue
      */
     public function handle(JivoMessageSendRequested $event): void
     {
-        $this->processor->send($event->chat, $event->text, $event->agent);
+        $this->processor->send(
+            $event->chat,
+            $event->text,
+            $event->agent,
+            $event->message,
+        );
     }
 }
