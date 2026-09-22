@@ -102,7 +102,7 @@ class JivoChatProcessor
 
         try {
             $response = Http::post(
-                "https://wh.jivosite.com/{$randomString}/{$publicId}",
+                "https://joint.jivosite.com/{$randomString}/{$publicId}",
                 $payload,
             );
         } catch (ConnectionException $exception) {
