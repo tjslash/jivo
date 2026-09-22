@@ -89,6 +89,12 @@ jobs:
 
       # Установка зависимостей и сборка фронтенда на раннере
       - name: Install dependencies and build assets
+        env:
+          VITE_REVERB_APP_KEY: ${{ vars.REVERB_APP_KEY }}
+          VITE_REVERB_HOST: ${{ vars.REVERB_HOST }}
+          VITE_REVERB_PORT: ${{ vars.REVERB_PORT }}
+          VITE_REVERB_SCHEME: ${{ vars.REVERB_SCHEME }}
+          VITE_APP_NAME: ${{ vars.APP_NAME }}
         run: |
           composer install --no-dev --no-interaction --no-progress --optimize-autoloader --prefer-dist
           if [ -f package.json ]; then
