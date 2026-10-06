@@ -5,9 +5,13 @@ interface Chat {
     id: number;
     jivo_chat_id: number;
     status: string;
+    url: string | null;
+    channel_type: string | null;
     client: {
         name: string | null;
-        email: string | null;
+        url: string | null;
+        description: string | null;
+        has_contacts: boolean;
     } | null;
 }
 
@@ -29,9 +33,10 @@ const filteredChats = computed(() => {
 
     return chats.value.filter((chat) => {
         const name = chat.client?.name ?? '';
-        const email = chat.client?.email ?? '';
+        const url = chat.client?.url ?? chat.url ?? '';
+        const externalId = String(chat.jivo_chat_id);
 
-        return `${name} ${email}`.toLowerCase().includes(query);
+        return `${name} ${url} ${externalId}`.toLowerCase().includes(query);
     });
 });
 
@@ -48,7 +53,15 @@ const offlineChats = computed(() =>
 );
 
 function chatName(chat: Chat): string {
-    return chat.client?.name || chat.client?.email || `Чат #${chat.jivo_chat_id}`;
+    return chat.client?.name || `Чат #${chat.jivo_chat_id}`;
+}
+
+function chatDescription(chat: Chat): string {
+    return chat.client?.url
+        || chat.url
+        || chat.client?.description
+        || chat.channel_type
+        || 'Чат Jivo';
 }
 
 function selectChat(chat: Chat): void {
@@ -120,7 +133,7 @@ onMounted(loadChats);
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fs-sm text-muted">{{ chat.client?.email || 'Активный чат' }}</div>
+                            <div class="fs-sm text-muted">{{ chatDescription(chat) }}</div>
                         </div>
                     </a>
                 </li>
@@ -142,7 +155,7 @@ onMounted(loadChats);
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fw-normal fs-sm text-muted">{{ chat.client?.email || 'Завершённый чат' }}</div>
+                            <div class="fw-normal fs-sm text-muted">{{ chatDescription(chat) }}</div>
                         </div>
                     </a>
                 </li>

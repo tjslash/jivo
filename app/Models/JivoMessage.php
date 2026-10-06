@@ -25,10 +25,16 @@ class JivoMessage extends Model
      */
     protected $fillable = [
         'jivo_chat_id',
-        'jivo_message_id',
         'type',
         'text',
-        'attachment_url',
+        'button_id',
+        'file',
+        'fileName',
+        'file_size',
+        'mime_type',
+        'thumb',
+        'latitude',
+        'longitude',
         'direction',
         'delivered',
         'sender_id',

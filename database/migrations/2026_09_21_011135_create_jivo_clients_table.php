@@ -14,22 +14,11 @@ return new class extends Migration
         Schema::create('jivo_clients', function (Blueprint $table) {
             $table->comment('Таблица клиентов Jivo');
             $table->id();
-
-            // Информация о клиенте
-            $table->string('jivo_client_id')->unique()->index()->comment('ID клиента в Jivo');
+            $table->string('jivo_client_id')->unique()->index()->comment('Идентификатор клиента в Jivo');
             $table->string('name')->nullable()->comment('Имя клиента');
-            $table->string('email')->nullable()->comment('Email клиента');
-            $table->string('phone')->nullable()->comment('Телефон клиента');
             $table->text('description')->nullable()->comment('Описание клиента');
-            $table->unsignedInteger('chats_count')->default(0)->comment('Количество чатов');
-
-            // Ответственный оператор
-            $table->unsignedBigInteger('assigned_agent_id')->nullable()->comment('ID ответственного оператора');
-            $table->string('assigned_agent_name')->nullable()->comment('Имя ответственного оператора');
-            $table->string('assigned_agent_email')->nullable()->comment('Email ответственного оператора');
-
-            // Мета-данные
-            $table->json('meta')->nullable()->comment('Мета-данные клиента');
+            $table->boolean('has_contacts')->default(false)->comment('Указаны ли у пользователя контактные данные');
+            $table->json('meta')->nullable()->comment('Дополнительные параметры');
             $table->timestamps();
         });
     }

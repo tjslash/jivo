@@ -23,10 +23,15 @@ class JivoChatService
                 'id',
                 'jivo_chat_id',
                 'jivo_client_id',
+                'channel_id',
+                'channel_type',
+                'url',
                 'status',
+                'accepted_at',
+                'finished_at',
                 'updated_at',
             ])
-            ->with('client:id,name,email')
+            ->with('client:id,name,description,has_contacts')
             ->latest('updated_at')
             ->latest('id')
             ->limit(100)
@@ -35,10 +40,16 @@ class JivoChatService
                 'id' => $chat->id,
                 'jivo_chat_id' => $chat->jivo_chat_id,
                 'status' => $chat->status,
+                'url' => $chat->url,
+                'channel_id' => $chat->channel_id,
+                'channel_type' => $chat->channel_type,
+                'accepted_at' => $chat->accepted_at?->toIso8601String(),
+                'finished_at' => $chat->finished_at?->toIso8601String(),
                 'updated_at' => $chat->updated_at?->toIso8601String(),
                 'client' => $chat->client === null ? null : [
                     'name' => $chat->client->name,
-                    'email' => $chat->client->email,
+                    'description' => $chat->client->description,
+                    'has_contacts' => $chat->client->has_contacts,
                 ],
             ]);
     }
@@ -55,10 +66,16 @@ class JivoChatService
             ->select([
                 'id',
                 'jivo_chat_id',
-                'jivo_message_id',
                 'type',
                 'text',
-                'attachment_url',
+                'button_id',
+                'file',
+                'fileName',
+                'file_size',
+                'mime_type',
+                'thumb',
+                'latitude',
+                'longitude',
                 'direction',
                 'sender_id',
                 'sender_name',
@@ -77,10 +94,16 @@ class JivoChatService
             ->values()
             ->map(fn (JivoMessage $message): array => [
                 'id' => $message->id,
-                'jivo_message_id' => $message->jivo_message_id,
                 'type' => $message->type,
                 'text' => $message->text,
-                'attachment_url' => $message->attachment_url,
+                'button_id' => $message->button_id,
+                'file' => $message->file,
+                'fileName' => $message->fileName,
+                'file_size' => $message->file_size,
+                'mime_type' => $message->mime_type,
+                'thumb' => $message->thumb,
+                'latitude' => $message->latitude,
+                'longitude' => $message->longitude,
                 'direction' => $message->direction,
                 'delivered' => $message->delivered,
                 'sender_name' => $message->sender_name,

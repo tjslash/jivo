@@ -22,3 +22,4 @@
     ></div>
     <div id="chat-composer-app" class="js-chat-form block-content p-3 w-100 d-flex align-items-center bg-body-dark" data-send-url="{{ route('api.v1.jivo.chat.send', ['chat' => '__CHAT_ID__']) }}" style="min-height: 70px; height: 70px;"></div>
 </div>
+<script src="//code.jivo.ru/widget/xDT3gG3J50" async></script>

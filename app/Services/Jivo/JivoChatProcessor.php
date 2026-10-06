@@ -56,53 +56,27 @@ class JivoChatProcessor
      * Отправляет исходящее сообщение через Chat API Jivo.
      *
      * @param  JivoChat  $chat  Чат, в который отправляется сообщение.
-     * @param  string  $text  Текст сообщения.
-     * @param  array<string, mixed>  $agent  Данные оператора-отправителя.
      * @param  JivoMessage|null  $message  Существующее сообщение для повторной отправки.
      */
     public function send(
         JivoChat $chat,
-        string $text,
-        array $agent = [],
         ?JivoMessage $message = null,
     ): void {
-        $publicId = $chat->meta['public_id'] ?? config('services.jivo.public_id');
-        $randomString = config('services.jivo.random_string');
-        $messageId = $message?->jivo_message_id ?? Str::uuid()->toString();
-        $timestamp = now()->timestamp;
-
         $payload = [
-            'sender' => [
-                'id' => $agent['id'] ?? 'agent_1',
-                'name' => $agent['name'] ?? 'Operator',
-                'photo' => $agent['photo'] ?? null,
-            ],
-            'recipient' => [
-                'id' => $chat->jivo_client_id,
-            ],
+            'id' => $message->id,
+            'client_id' => $chat->jivo_client_id,
+            'chat_id' => $chat->jivo_chat_id,
             'message' => [
-                'type' => 'text',
-                'id' => $messageId,
-                'text' => $text,
-                'date' => $timestamp,
+                'type' => 'TEXT',
+                'text' => $message->text,
+                'timestamp' => $message->timestamp,
             ],
+            'event' => 'BOT_MESSAGE',
         ];
-
-        $message ??= JivoMessage::firstOrCreate(
-            ['jivo_message_id' => $messageId],
-            [
-                'jivo_chat_id' => $chat->id,
-                'text' => $text,
-                'direction' => 'outgoing',
-                'delivered' => false,
-                'timestamp' => $timestamp,
-                'meta' => ['agent' => $agent],
-            ],
-        );
 
         try {
             $response = Http::post(
-                "https://wh.jivosite.com/{$randomString}/{$publicId}",
+                "http://bot.jivosite.com/webhooks/WHox0CpLGeZ7CM5/dff5d3e42d736dbac210693fe2316aab",
                 $payload,
             );
         } catch (ConnectionException $exception) {
@@ -111,17 +85,17 @@ class JivoChatProcessor
                 'exception' => $exception->getMessage(),
             ]);
 
-            $message->update(['delivered' => false]);
+            // $message->update(['delivered' => false]);
             broadcast(new JivoMessageCreated($message->fresh()));
 
             return;
         }
 
-        $message->update([
-            'delivered' => $response->successful(),
-            'timestamp' => $timestamp,
-            'meta' => ['agent' => $agent],
-        ]);
+        // $message->update([
+        //     'delivered' => $response->successful(),
+        //     'timestamp' => $timestamp,
+        //     'meta' => ['agent' => $agent],
+        // ]);
 
         broadcast(new JivoMessageCreated($message->fresh()));
     }
