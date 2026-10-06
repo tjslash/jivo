@@ -10,7 +10,7 @@ Route::prefix('v1')->group(function () {
         ->name('api.v1.chats.messages');
 
     Route::prefix('jivo')->controller(JivoController::class)->group(function () {
-        Route::post('webhook/{provider_id}/{bot_token}', 'handle');
+        Route::post('webhook/{provider_id?}/{bot_token?}', 'handle');
         Route::prefix('chat')->group(function () {
             Route::post('{publicId}', 'receive')->name('api.v1.jivo.chat.receive');
             Route::post('{chat}/send', 'sendToJivo')->name('api.v1.jivo.chat.send');
