@@ -63,9 +63,9 @@ class JivoChatProcessor
         ?JivoMessage $message = null,
     ): void {
         $payload = [
-            'id' => $message->id,
-            'client_id' => $chat->jivo_client_id,
-            'chat_id' => $chat->jivo_chat_id,
+            'id' => (string)$message->id,
+            'client_id' => (string)$chat->client->jivo_client_id,
+            'chat_id' => (string)$chat->jivo_chat_id,
             'message' => [
                 'type' => 'TEXT',
                 'text' => $message->text,
