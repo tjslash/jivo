@@ -76,7 +76,7 @@ class JivoChatProcessor
 
         try {
             $response = Http::post(
-                "http://bot.jivosite.com/webhooks/WHox0CpLGeZ7CM5/dff5d3e42d736dbac210693fe2316aab",
+                "https://bot.jivosite.com/webhooks/WHox0CpLGeZ7CM5/dff5d3e42d736dbac210693fe2316aab",
                 $payload,
             );
         } catch (ConnectionException $exception) {
