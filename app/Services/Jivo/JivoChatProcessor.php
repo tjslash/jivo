@@ -74,6 +74,11 @@ class JivoChatProcessor
             'event' => 'BOT_MESSAGE',
         ];
 
+        Log::channel('jivo')->info('Jivo Webhook Sended', [
+            'event' => $payload['event'],
+            'payload' => $payload,
+        ]);
+
         try {
             $response = Http::post(
                 "https://bot.jivosite.com/webhooks/WHox0CpLGeZ7CM5/dff5d3e42d736dbac210693fe2316aab",
