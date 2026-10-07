@@ -2,14 +2,17 @@
 
 use App\Events\JivoChatMessageReceived;
 use App\Events\JivoMessageSendRequested;
+use App\Listeners\ProcessJivoChatMessage;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use App\Services\Jivo\JivoChatProcessor;
+use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Mockery;
 
 uses(RefreshDatabase::class);
@@ -58,6 +61,28 @@ it('rejects a Jivo chat message without a sender identifier', function () {
         ]);
 
     Event::assertNotDispatched(JivoChatMessageReceived::class);
+});
+
+it('queues one processor for a received Jivo chat message', function () {
+    Queue::fake([CallQueuedListener::class]);
+
+    $response = $this->postJson('/api/v1/jivo/chat/public-channel', [
+        'sender' => [
+            'id' => 'client-42',
+        ],
+        'message' => [
+            'text' => 'Входящее сообщение',
+        ],
+    ]);
+
+    $response->assertOk();
+
+    $queuedListeners = Queue::pushed(
+        CallQueuedListener::class,
+        fn (CallQueuedListener $job): bool => $job->class === ProcessJivoChatMessage::class,
+    );
+
+    expect($queuedListeners)->toHaveCount(1);
 });
 
 it('returns ok and dispatches an event for an outgoing Jivo message', function () {
@@ -122,6 +147,36 @@ it('creates one outgoing message before dispatching the send event', function ()
         fn (JivoMessageSendRequested $event): bool => $event->message !== null
             && $event->message->text === 'Одно сообщение',
     );
+});
+
+it('sends one outgoing message to Jivo for one send request', function () {
+    config(['queue.default' => 'sync']);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 200),
+    ]);
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-49',
+    ]);
+
+    $chat = JivoChat::forceCreate([
+        'jivo_chat_id' => 49,
+        'jivo_client_id' => $client->id,
+        'url' => 'https://example.com/',
+        'status' => 'active',
+    ]);
+
+    $response = $this->postJson("/api/v1/jivo/chat/{$chat->id}/send", [
+        'text' => 'Одно исходящее сообщение',
+    ]);
+
+    $response->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    $this->assertDatabaseCount('jivo_messages', 1);
+    Http::assertSentCount(1);
 });
 
 it('saves an outgoing message as undelivered when Jivo rejects it', function () {

@@ -79,27 +79,22 @@ class JivoChatProcessor
             'payload' => $payload,
         ]);
 
-        // try {
-            $response = Http::post(
+        try {
+            Http::post(
                 "https://bot.jivosite.com/webhooks/WHox0CpLGeZ7CM5/dff5d3e42d736dbac210693fe2316aab",
                 $payload,
             );
-            Log::channel('jivo')->info('Jivo Webhook Sended', [
-                'event' => $payload['event'],
-                'payload' => $payload,
-                'response' => $response
+        } catch (ConnectionException $exception) {
+            Log::channel('jivo')->error('Jivo message delivery failed', [
+                'message_id' => $message->id,
+                'exception' => $exception->getMessage(),
             ]);
-        // } catch (ConnectionException $exception) {
-        //     Log::channel('jivo')->error('Jivo message delivery failed', [
-        //         'message_id' => $message->id,
-        //         'exception' => $exception->getMessage(),
-        //     ]);
 
-        //     // $message->update(['delivered' => false]);
-        //     broadcast(new JivoMessageCreated($message->fresh()));
+            // $message->update(['delivered' => false]);
+            broadcast(new JivoMessageCreated($message->fresh()));
 
-        //     return;
-        // }
+            return;
+        }
 
         // $message->update([
         //     'delivered' => $response->successful(),

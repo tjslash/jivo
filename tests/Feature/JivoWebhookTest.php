@@ -87,6 +87,31 @@ it('does not duplicate a chat when the accepted webhook is delivered repeatedly'
         ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
 });
 
+it('stores one message when Jivo delivers one message webhook', function () {
+    config(['queue.default' => 'sync']);
+
+    $response = $this->postJson('/api/v1/jivo/webhook', [
+        'event' => 'CLIENT_MESSAGE',
+        'chat_id' => 22129,
+        'sender' => [
+            'id' => 'client-22129',
+            'name' => 'Иван Иванов',
+            'url' => 'https://example.com/',
+        ],
+        'channel' => [],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Одно входящее сообщение',
+            'timestamp' => now()->timestamp,
+        ],
+    ]);
+
+    $response->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    $this->assertDatabaseCount('jivo_messages', 1);
+});
+
 it('saves a chat when the accepted webhook contains a long page URL', function () {
     $pageUrl = 'https://example.com/catalog/product?'.http_build_query([
         'utm_term' => Str::random(280),
