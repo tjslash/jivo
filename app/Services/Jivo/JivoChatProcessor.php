@@ -41,15 +41,13 @@ class JivoChatProcessor
 
         $message = JivoMessage::create([
             'jivo_chat_id' => $chat->id,
-            'jivo_message_id' => $payload['message']['id'] ?? Str::uuid()->toString(),
             'text' => $messageText,
             'direction' => 'incoming',
-            'delivered' => true,
-            'timestamp' => $payload['message']['date'] ?? now()->timestamp,
-            'meta' => $payload['sender'] ?? [],
+            'timestamp' => $payload['message']['timestamp'] ?? now()->timestamp,
+            'meta' => json_encode([]),
         ]);
 
-        broadcast(new JivoMessageCreated($message));
+        broadcast(new JivoMessageCreated($message->fresh()));
     }
 
     /**

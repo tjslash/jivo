@@ -63,7 +63,7 @@ class JivoWebhookProcessor
             $chatModel = $this->upsertChat($payload, $sender, $channel, $clientModel);
             $messageModel = JivoMessage::create($this->buildMessageData($chatModel, $clientModel, $message));
 
-            broadcast(new JivoMessageCreated($messageModel));
+            broadcast(new JivoMessageCreated($messageModel->fresh()));
         });
     }
 
@@ -204,16 +204,7 @@ class JivoWebhookProcessor
     {
         return [
             'jivo_chat_id' => $chat->id,
-            'type' => $message['type'] ?? 'TEXT',
             'text' => $message['text'] ?? null,
-            'button_id' => $message['button_id'] ?? null,
-            'file' => $message['file'] ?? null,
-            'fileName' => $message['fileName'] ?? null,
-            'file_size' => $message['file_size'] ?? null,
-            'mime_type' => $message['mime_type'] ?? null,
-            'thumb' => $message['thumb'] ?? null,
-            'latitude' => $message['latitude'] ?? null,
-            'longitude' => $message['longitude'] ?? null,
             'direction' => 'incoming',
             'sender_id' => $client->jivo_client_id,
             'sender_name' => $client->name,
