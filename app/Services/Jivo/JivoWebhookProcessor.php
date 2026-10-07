@@ -58,6 +58,20 @@ class JivoWebhookProcessor
             $sender = $payload['sender'] ?? [];
             $channel = $payload['channel'] ?? [];
             $message = $payload['message'] ?? [];
+            $jivoChatId = $payload['chat_id'] ?? null;
+            $jivoClientId = $sender['id'] ?? null;
+
+            if (! is_scalar($jivoChatId)
+                || ! preg_match('/^[0-9]+$/D', (string) $jivoChatId)
+                || ! is_scalar($jivoClientId)
+                || (string) $jivoClientId === '') {
+                Log::channel('jivo')->warning('Jivo client message has no valid client or chat ID', [
+                    'chat_id' => $jivoChatId,
+                    'client_id' => $jivoClientId,
+                ]);
+
+                return;
+            }
 
             $clientModel = $this->upsertClient($sender);
             $chatModel = $this->upsertChat($payload, $sender, $channel, $clientModel);
@@ -142,7 +156,7 @@ class JivoWebhookProcessor
     private function upsertClient(array $sender): JivoClient
     {
         $clientData = [
-            'jivo_client_id' => (string) ($sender['id'] ?? uniqid('jivo_client_')),
+            'jivo_client_id' => (string) $sender['id'],
             'name' => $sender['name'] ?? null,
             'description' => $sender['description'] ?? null,
             'has_contacts' => (bool) ($sender['has_contacts'] ?? false),
@@ -175,8 +189,9 @@ class JivoWebhookProcessor
         JivoClient $client
     ): JivoChat {
         $chatData = [
-            'jivo_chat_id' => (string) ($payload['chat_id'] ?? uniqid('jivo_chat_')),
-            'jivo_client_id' => $client->id,
+            'jivo_chat_id' => (string) $payload['chat_id'],
+            'jivo_client_id' => $client->jivo_client_id,
+            'client_id' => $client->client_id,
             'channel_id' => $channel['id'] ?? null,
             'channel_type' => $channel['type'] ?? null,
             'url' => $sender['url'] ?? null,
@@ -203,7 +218,8 @@ class JivoWebhookProcessor
     private function buildMessageData(JivoChat $chat, JivoClient $client, array $message): array
     {
         return [
-            'jivo_chat_id' => $chat->id,
+            'chat_id' => $chat->id,
+            'jivo_chat_id' => $chat->jivo_chat_id,
             'text' => $message['text'] ?? null,
             'direction' => 'incoming',
             'sender_id' => $client->jivo_client_id,
@@ -232,7 +248,6 @@ class JivoWebhookProcessor
     private function handleClientUpdated(array $payload): void
     {
         $visitor = $payload['visitor'] ?? [];
-        $assignedAgent = $payload['assigned_agent'] ?? [];
         $clientId = $payload['client_id'] ?? $visitor['number'] ?? null;
 
         if (! $clientId) {
@@ -243,13 +258,8 @@ class JivoWebhookProcessor
             ['jivo_client_id' => (string) $clientId],
             [
                 'name' => $visitor['name'] ?? null,
-                'email' => $visitor['email'] ?? null,
-                'phone' => $visitor['phone'] ?? null,
                 'description' => $visitor['description'] ?? null,
-                'chats_count' => $visitor['chats_count'] ?? 0,
-                'assigned_agent_id' => $assignedAgent['id'] ?? null,
-                'assigned_agent_name' => $assignedAgent['name'] ?? null,
-                'assigned_agent_email' => $assignedAgent['email'] ?? null,
+                'has_contacts' => (bool) ($visitor['has_contacts'] ?? false),
             ],
         );
     }

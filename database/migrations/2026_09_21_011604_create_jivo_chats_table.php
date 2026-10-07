@@ -15,7 +15,8 @@ return new class extends Migration
             $table->comment('Таблица чатов Jivo');
             $table->id();
             $table->unsignedBigInteger('jivo_chat_id')->unique()->index()->comment('Идентификатор чата в Jivo');
-            $table->foreignId('jivo_client_id')->nullable()->constrained('jivo_clients')->nullOnDelete()->comment('Связь с клиентом в нашей базе');
+            $table->string('jivo_client_id')->unique()->index()->comment('Идентификатор клиента в Jivo');
+            $table->foreignId('client_id')->nullable()->constrained('jivo_clients')->nullOnDelete()->comment('Связь с клиентом в нашей базе');
             $table->string('channel_id')->nullable()->comment('Идентификатор канала');
             $table->string('channel_type')->nullable()->comment('Тип канала');
             $table->string('url')->comment('Адрес страницы, с которой написал клиент');

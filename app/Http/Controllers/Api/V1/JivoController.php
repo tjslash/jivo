@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -83,13 +82,13 @@ class JivoController extends Controller
             'text' => ['required', 'string', 'max:5000'],
         ]);
 
-        $message = JivoMessage::create([
-            'jivo_chat_id' => $chat->id,
+        $message = $chat->messages()->create([
+            'jivo_chat_id' => $chat->jivo_chat_id,
             'type' => 'TEXT',
             'text' => $validated['text'],
             'direction' => 'outgoing',
             'timestamp' => now()->timestamp,
-            'meta' => json_encode([]),
+            'meta' => [],
         ]);
 
         event(new JivoMessageSendRequested(
@@ -111,8 +110,8 @@ class JivoController extends Controller
     public function retryMessage(JivoMessage $message): JsonResponse
     {
         abort_if(
-            $message->delivered || $message->direction !== 'outgoing', 
-            422, 
+            $message->delivered || $message->direction !== 'outgoing',
+            422,
             'Сообщение уже доставлено или не является исходящим.'
         );
 

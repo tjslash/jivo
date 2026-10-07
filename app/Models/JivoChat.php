@@ -26,8 +26,10 @@ class JivoChat extends Model
     protected $fillable = [
         'jivo_chat_id',
         'jivo_client_id',
+        'client_id',
         'channel_id',
         'channel_type',
+        'url',
         'agent_id',
         'agent_name',
         'agent_email',
@@ -53,7 +55,7 @@ class JivoChat extends Model
      */
     public function client(): BelongsTo
     {
-        return $this->belongsTo(JivoClient::class, 'jivo_client_id');
+        return $this->belongsTo(JivoClient::class, 'client_id');
     }
 
     /**
@@ -61,6 +63,6 @@ class JivoChat extends Model
      */
     public function messages(): HasMany
     {
-        return $this->hasMany(JivoMessage::class, 'jivo_chat_id');
+        return $this->hasMany(JivoMessage::class, 'chat_id');
     }
 }

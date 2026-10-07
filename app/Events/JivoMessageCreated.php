@@ -30,7 +30,7 @@ class JivoMessageCreated implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new Channel('jivo-chat.'.$this->message->jivo_chat_id),
+            new Channel('jivo-chat.'.$this->message->chat_id),
         ];
     }
 

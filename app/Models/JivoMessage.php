@@ -24,6 +24,7 @@ class JivoMessage extends Model
      * @var array<int, string>
      */
     protected $fillable = [
+        'chat_id',
         'jivo_chat_id',
         'type',
         'text',
@@ -63,7 +64,7 @@ class JivoMessage extends Model
      */
     public function chat(): BelongsTo
     {
-        return $this->belongsTo(JivoChat::class, 'jivo_chat_id');
+        return $this->belongsTo(JivoChat::class, 'chat_id');
     }
 
     /**

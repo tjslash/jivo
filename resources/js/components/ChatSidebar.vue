@@ -9,7 +9,6 @@ interface Chat {
     channel_type: string | null;
     client: {
         name: string | null;
-        url: string | null;
         description: string | null;
         has_contacts: boolean;
     } | null;
@@ -33,7 +32,7 @@ const filteredChats = computed(() => {
 
     return chats.value.filter((chat) => {
         const name = chat.client?.name ?? '';
-        const url = chat.client?.url ?? chat.url ?? '';
+        const url = chat.url ?? '';
         const externalId = String(chat.jivo_chat_id);
 
         return `${name} ${url} ${externalId}`.toLowerCase().includes(query);
@@ -57,8 +56,7 @@ function chatName(chat: Chat): string {
 }
 
 function chatDescription(chat: Chat): string {
-    return chat.client?.url
-        || chat.url
+    return chat.url
         || chat.client?.description
         || chat.channel_type
         || 'Чат Jivo';
