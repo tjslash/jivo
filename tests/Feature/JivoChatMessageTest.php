@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\JivoChatListUpdated;
 use App\Events\JivoChatMessageReceived;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoMessageSendRequested;
@@ -86,7 +87,7 @@ it('queues one processor for a received Jivo chat message', function () {
 });
 
 it('stores an incoming Chat API message with external IDs and local foreign keys', function () {
-    Event::fake([JivoMessageCreated::class]);
+    Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
 
     app(JivoChatProcessor::class)->handle([
         'chat_id' => '90210',
@@ -114,6 +115,10 @@ it('stores an incoming Chat API message with external IDs and local foreign keys
     Event::assertDispatched(
         JivoMessageCreated::class,
         fn (JivoMessageCreated $event): bool => $event->broadcastOn()[0]->name === 'jivo-chat.'.$chat->id,
+    );
+    Event::assertDispatched(
+        JivoChatListUpdated::class,
+        fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id,
     );
 });
 

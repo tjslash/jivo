@@ -2,6 +2,7 @@
 
 namespace App\Services\Jivo;
 
+use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -64,7 +65,61 @@ class JivoChatProcessor
             'meta' => [],
         ]);
 
+        $chat->touch();
+
         broadcast(new JivoMessageCreated($message->fresh()));
+        broadcast(new JivoChatListUpdated($chat->id));
+    }
+
+    /**
+     * Событие с информацией об агенте, 
+     * которую требуется отобразить в виджете (имя, позиция, аватарка).
+     * @param  JivoChat  $chat  Чат, для которого требуется отправить информацию об агенте.
+     */
+    public function sendAgentInfo(JivoChat $chat): void
+    {
+        $client = $chat->client;
+
+        if ($client === null) {
+            throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
+        }
+
+        $payload = [
+            'id' => uuid_create(),
+            'client_id' => (string) $client->jivo_client_id,
+            'chat_id' => (string) $chat->jivo_chat_id,
+            'agents_online' => true,
+            'agent' => [
+                'display_name' => 'Артем',
+                'title' => 'Менеджер по продажам',
+                'avatar_url' => 'https://static.goodgame.ru/files/logotypes/cp_10052_mMWa_cup.jpg'
+            ],
+            'event' => 'AGENT_INFO',
+        ];
+
+        Log::channel('jivo')->info('Jivo Webhook Sending', [
+            'event' => $payload['event'],
+            'payload' => $payload,
+        ]);
+
+        if (app()->environment('production')) {
+            try {
+                $provider_id = config('services.jivo.provider_id');
+                $bot_token = config('services.jivo.bot_token');
+                $response = Http::post(
+                    "https://bot.jivosite.com/webhooks/{$provider_id}/{$bot_token}",
+                    $payload,
+                );
+
+            } catch (ConnectionException $exception) {
+                Log::channel('jivo')->error('Jivo message delivery failed', [
+                    'exception' => $exception->getMessage(),
+                ]);
+
+
+                return;
+            }
+        }
     }
 
     /**

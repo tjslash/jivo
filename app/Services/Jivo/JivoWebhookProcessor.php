@@ -3,6 +3,8 @@
 namespace App\Services\Jivo;
 
 use App\Enums\JivoWebhookEvent;
+use App\Events\JivoAgentInfo;
+use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -54,9 +56,7 @@ class JivoWebhookProcessor
      */
     protected function handleClientMessage(array $payload): void
     {
-        $sender = $payload['sender'] ?? [];
-
-        DB::transaction(function () use ($payload) {
+        $chatModel = DB::transaction(function () use ($payload): JivoChat {
             $sender = $payload['sender'] ?? [];
             $channel = $payload['channel'] ?? [];
             $message = $payload['message'] ?? [];
@@ -66,7 +66,13 @@ class JivoWebhookProcessor
             $messageModel = JivoMessage::create($this->buildMessageData($chatModel, $clientModel, $message));
 
             broadcast(new JivoMessageCreated($messageModel->fresh()));
+
+            event(new JivoAgentInfo($chatModel->fresh()));
+
+            return $chatModel;
         });
+
+        broadcast(new JivoChatListUpdated($chatModel->id));
     }
 
     /**
@@ -88,6 +94,9 @@ class JivoWebhookProcessor
     protected function handleChatClosed(array $payload): void
     {
         // Логика обработки события CHAT_CLOSED
+        $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
+        $chat?->update(['status' => 'closed', 'closed_at' => Carbon::now()]);
+        broadcast(new JivoChatListUpdated($chat->id ?? null));
         Log::channel('jivo')->info('Chat closed event received', ['payload' => $payload]);
     }
 

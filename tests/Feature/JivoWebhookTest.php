@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
 use App\Models\JivoChat;
@@ -90,7 +91,7 @@ it('does not duplicate a chat when a Jivo message webhook is delivered repeatedl
 
 it('stores one message when Jivo delivers one message webhook', function () {
     config(['queue.default' => 'sync']);
-    Event::fake([JivoMessageCreated::class]);
+    Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
 
     $response = $this->postJson('/api/v1/jivo/webhook', [
         'event' => 'CLIENT_MESSAGE',
@@ -127,6 +128,12 @@ it('stores one message when Jivo delivers one message webhook', function () {
             && (string) $event->message->jivo_chat_id === '2037'
             && $event->message->chat_id === $chat->id
             && $event->broadcastOn()[0]->name === 'jivo-chat.'.$chat->id,
+    );
+    Event::assertDispatched(
+        JivoChatListUpdated::class,
+        fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id
+            && $event->broadcastOn()[0]->name === 'jivo-chats'
+            && $event->broadcastWith() === ['chat_id' => $chat->id],
     );
 
     expect((string) $chat->jivo_client_id)->toBe('1233')
