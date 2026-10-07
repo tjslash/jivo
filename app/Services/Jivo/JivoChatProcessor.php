@@ -52,7 +52,7 @@ class JivoChatProcessor
             ['jivo_chat_id' => (string) $jivoChatId],
             [
                 'jivo_client_id' => $client->jivo_client_id,
-                'client_id' => $client->client_id,
+                'client_id' => $client->id,
                 'url' => $sender['url'] ?? null,
                 'status' => 'active',
                 'accepted_at' => now(),
@@ -115,10 +115,12 @@ class JivoChatProcessor
             'payload' => $payload,
         ]);
 
-        if (env('APP_ENV') === 'local') {
+        if (app()->environment('production')) {
             try {
+                $provider_id = config('services.jivo.provider_id');
+                $bot_token = config('services.jivo.bot_token');
                 $response = Http::post(
-                    'https://bot.jivosite.com/webhooks/WHox0CpLGeZ7CM5/dff5d3e42d736dbac210693fe2316aab',
+                    "https://bot.jivosite.com/webhooks/{$provider_id}/{$bot_token}",
                     $payload,
                 );
 
@@ -135,7 +137,6 @@ class JivoChatProcessor
                 return;
             }
         }
-        
 
         broadcast(new JivoMessageCreated($message->fresh()));
     }

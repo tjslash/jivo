@@ -130,7 +130,7 @@ it('stores one message when Jivo delivers one message webhook', function () {
     );
 
     expect((string) $chat->jivo_client_id)->toBe('1233')
-        ->and($chat->client_id)->toBe($client->client_id)
+        ->and($chat->client_id)->toBe($client->id)
         ->and($message->jivo_chat_id)->toBe($chat->jivo_chat_id)
         ->and($message->chat_id)->toBe($chat->id)
         ->and($chat->client->is($client))->toBeTrue();

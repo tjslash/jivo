@@ -55,7 +55,7 @@ class JivoChat extends Model
      */
     public function client(): BelongsTo
     {
-        return $this->belongsTo(JivoClient::class, 'client_id');
+        return $this->belongsTo(JivoClient::class, 'client_id', 'id');
     }
 
     /**

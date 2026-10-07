@@ -30,6 +30,7 @@ return new class extends Migration
             $table->enum('direction', ['incoming', 'outgoing'])->index()->comment('Направление: incoming от клиента, outgoing от оператора');
             $table->string('sender_id')->nullable()->index()->comment('ID отправителя в Jivo');
             $table->string('sender_name')->nullable()->comment('Имя отправителя');
+            $table->boolean('delivered')->default(false)->index()->comment('Статус доставки сообщения');
             $table->unsignedBigInteger('agent_id')->nullable()->index()->comment('ID оператора в Jivo');
             $table->unsignedBigInteger('timestamp')->index()->comment('Временная метка сообщения в формате Unix timestamp');
             $table->json('meta')->nullable()->comment('Дополнительные данные сообщения из Jivo');

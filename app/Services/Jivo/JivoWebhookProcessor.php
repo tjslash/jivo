@@ -54,24 +54,25 @@ class JivoWebhookProcessor
      */
     protected function handleClientMessage(array $payload): void
     {
+        $sender = $payload['sender'] ?? [];
+        $senderId = $sender['id'] ?? null;
+        $jivoChatId = $payload['chat_id'] ?? null;
+
+        if (! is_scalar($senderId) || ! is_scalar($jivoChatId)
+            || (string) $senderId === ''
+            || ! preg_match('/^[0-9]+$/D', (string) $jivoChatId)) {
+            Log::channel('jivo')->warning('Jivo client message has no valid client or chat ID', [
+                'chat_id' => $jivoChatId,
+                'client_id' => $senderId,
+            ]);
+
+            return;
+        }
+
         DB::transaction(function () use ($payload) {
             $sender = $payload['sender'] ?? [];
             $channel = $payload['channel'] ?? [];
             $message = $payload['message'] ?? [];
-            $jivoChatId = $payload['chat_id'] ?? null;
-            $jivoClientId = $sender['id'] ?? null;
-
-            if (! is_scalar($jivoChatId)
-                || ! preg_match('/^[0-9]+$/D', (string) $jivoChatId)
-                || ! is_scalar($jivoClientId)
-                || (string) $jivoClientId === '') {
-                Log::channel('jivo')->warning('Jivo client message has no valid client or chat ID', [
-                    'chat_id' => $jivoChatId,
-                    'client_id' => $jivoClientId,
-                ]);
-
-                return;
-            }
 
             $clientModel = $this->upsertClient($sender);
             $chatModel = $this->upsertChat($payload, $sender, $channel, $clientModel);
@@ -188,10 +189,11 @@ class JivoWebhookProcessor
         array $channel,
         JivoClient $client
     ): JivoChat {
+
         $chatData = [
             'jivo_chat_id' => (string) $payload['chat_id'],
             'jivo_client_id' => $client->jivo_client_id,
-            'client_id' => $client->client_id,
+            'client_id' => $client->id,
             'channel_id' => $channel['id'] ?? null,
             'channel_type' => $channel['type'] ?? null,
             'url' => $sender['url'] ?? null,

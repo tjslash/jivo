@@ -106,7 +106,7 @@ it('stores an incoming Chat API message with external IDs and local foreign keys
     $chat = JivoChat::query()->where('jivo_chat_id', 90210)->firstOrFail();
     $message = $chat->messages()->firstOrFail();
 
-    expect($chat->client_id)->toBe($client->client_id)
+    expect($chat->client_id)->toBe($client->id)
         ->and($chat->jivo_client_id)->toBe('client-90210')
         ->and($message->chat_id)->toBe($chat->id)
         ->and((string) $message->jivo_chat_id)->toBe('90210');
@@ -127,7 +127,7 @@ it('returns ok and dispatches an event for an outgoing Jivo message', function (
     $chat = JivoChat::create([
         'jivo_chat_id' => 42,
         'jivo_client_id' => $client->jivo_client_id,
-        'client_id' => $client->client_id,
+        'client_id' => $client->id,
         'status' => 'active',
         'meta' => [
             'public_id' => 'public-channel',
@@ -185,6 +185,7 @@ it('creates one outgoing message before dispatching the send event', function ()
 
 it('sends one outgoing message to Jivo for one send request', function () {
     config(['queue.default' => 'sync']);
+    app()->detectEnvironment(static fn (): string => 'production');
 
     Http::preventStrayRequests();
     Http::fake([
@@ -198,7 +199,7 @@ it('sends one outgoing message to Jivo for one send request', function () {
     $chat = JivoChat::forceCreate([
         'jivo_chat_id' => 49,
         'jivo_client_id' => $client->jivo_client_id,
-        'client_id' => $client->client_id,
+        'client_id' => $client->id,
         'url' => 'https://example.com/',
         'status' => 'active',
     ]);
@@ -224,13 +225,15 @@ it('sends one outgoing message to Jivo for one send request', function () {
 });
 
 it('saves an outgoing message as undelivered when Jivo rejects it', function () {
+    app()->detectEnvironment(static fn (): string => 'production');
+
     $client = JivoClient::create([
         'jivo_client_id' => 'client-45',
     ]);
     $chat = JivoChat::create([
         'jivo_chat_id' => 45,
         'jivo_client_id' => $client->jivo_client_id,
-        'client_id' => $client->client_id,
+        'client_id' => $client->id,
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
@@ -258,13 +261,15 @@ it('saves an outgoing message as undelivered when Jivo rejects it', function () 
 });
 
 it('marks an outgoing message as delivered after successful Jivo response', function () {
+    app()->detectEnvironment(static fn (): string => 'production');
+
     $client = JivoClient::create([
         'jivo_client_id' => 'client-46',
     ]);
     $chat = JivoChat::create([
         'jivo_chat_id' => 46,
         'jivo_client_id' => $client->jivo_client_id,
-        'client_id' => $client->client_id,
+        'client_id' => $client->id,
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
@@ -373,14 +378,14 @@ it('returns the chat list with client data', function () {
     $offlineChat = JivoChat::create([
         'jivo_chat_id' => 100,
         'jivo_client_id' => $offlineClient->jivo_client_id,
-        'client_id' => $offlineClient->client_id,
+        'client_id' => $offlineClient->id,
         'status' => 'finished',
         'updated_at' => now()->subMinute(),
     ]);
     $onlineChat = JivoChat::create([
         'jivo_chat_id' => 101,
         'jivo_client_id' => $onlineClient->jivo_client_id,
-        'client_id' => $onlineClient->client_id,
+        'client_id' => $onlineClient->id,
         'status' => 'active',
         'updated_at' => now(),
     ]);

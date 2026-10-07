@@ -32,7 +32,7 @@ class JivoChatService
                 'finished_at',
                 'updated_at',
             ])
-            ->with('client:client_id,name,description,has_contacts')
+            ->with('client:id,name,description,has_contacts')
             ->latest('updated_at')
             ->latest('id')
             ->limit(100)

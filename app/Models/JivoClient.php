@@ -18,13 +18,6 @@ class JivoClient extends Model
     protected $table = 'jivo_clients';
 
     /**
-     * Имя первичного ключа клиента в локальной базе.
-     *
-     * @var string
-     */
-    protected $primaryKey = 'client_id';
-
-    /**
      * Атрибуты, доступные для массового заполнения.
      *
      * @var array<int, string>

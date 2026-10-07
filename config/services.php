@@ -36,7 +36,7 @@ return [
     ],
 
     'jivo' => [
-        'public_id' => env('JIVO_PUBLIC_ID'),
-        'random_string' => env('JIVO_RANDOM_STRING'),
+        'provider_id' => env('JIVO_PROVIDER_ID'),
+        'bot_token' => env('JIVO_BOT_TOKEN'),
     ],
 ];

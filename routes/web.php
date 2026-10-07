@@ -1,12 +1,14 @@
 <?php
-use Illuminate\Support\Facades\Route;
+
 use App\Http\Controllers\DashboardController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');
 
-Route::get('opcache-reset', function() {
+Route::get('opcache-reset', function () {
     if (function_exists('opcache_reset')) {
         opcache_reset();
+
         return response()->json(['message' => 'OPcache reset successfully.']);
     } else {
         return response()->json(['message' => 'OPcache is not enabled.'], 400);
