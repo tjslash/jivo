@@ -293,96 +293,94 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <WhenMounted>
-        <div ref="messagesRoot" class="w-100">
-            <div v-if="!selectedChatId" class="text-center text-muted py-5">
-                Выберите чат, чтобы посмотреть сообщения.
-            </div>
-            <div v-else-if="loading" class="text-center text-muted py-5">
-                Загрузка сообщений...
-            </div>
-            <div v-else-if="error" class="text-center text-danger py-5">
-                {{ error }}
-                <button
-                    class="btn btn-link p-0"
-                    type="button"
-                    @click="loadMessages(selectedChatId)"
-                >
-                    Повторить
-                </button>
-            </div>
-            <div v-else-if="messages.length === 0" class="text-center text-muted py-5">
-                В этом чате пока нет сообщений.
-            </div>
-            <div v-else class="d-flex flex-column gap-2">
+    <div ref="messagesRoot" class="w-100">
+        <div v-if="!selectedChatId" class="text-center text-muted py-5">
+            Выберите чат, чтобы посмотреть сообщения.
+        </div>
+        <div v-else-if="loading" class="text-center text-muted py-5">
+            Загрузка сообщений...
+        </div>
+        <div v-else-if="error" class="text-center text-danger py-5">
+            {{ error }}
+            <button
+                class="btn btn-link p-0"
+                type="button"
+                @click="loadMessages(selectedChatId)"
+            >
+                Повторить
+            </button>
+        </div>
+        <div v-else-if="messages.length === 0" class="text-center text-muted py-5">
+            В этом чате пока нет сообщений.
+        </div>
+        <div v-else class="d-flex flex-column gap-2">
+            <div
+                v-for="message in messages"
+                :key="message.id"
+                class="d-flex"
+                :class="message.direction === 'outgoing' ? 'justify-content-end' : 'justify-content-start'"
+            >
                 <div
-                    v-for="message in messages"
-                    :key="message.id"
-                    class="d-flex"
-                    :class="message.direction === 'outgoing' ? 'justify-content-end' : 'justify-content-start'"
+                    class="rounded px-3 py-2"
+                    :class="message.direction === 'outgoing' ? 'bg-primary text-white' : 'bg-body-light'"
+                    style="max-width: 75%;"
                 >
-                    <div
-                        class="rounded px-3 py-2"
-                        :class="message.direction === 'outgoing' ? 'bg-primary text-white' : 'bg-body-light'"
-                        style="max-width: 75%;"
+                    <div v-if="message.sender_name" class="fs-sm fw-semibold">
+                        {{ message.sender_name }}
+                    </div>
+                    <div v-if="message.text">{{ message.text }}</div>
+                    <div v-else-if="message.button_id" class="fs-sm">
+                        Кнопка: {{ message.button_id }}
+                    </div>
+                    <a
+                        v-if="isImage(message) && (message.thumb || message.file)"
+                        class="d-block"
+                        :href="message.file || message.thumb || undefined"
+                        target="_blank"
+                        rel="noopener noreferrer"
                     >
-                        <div v-if="message.sender_name" class="fs-sm fw-semibold">
-                            {{ message.sender_name }}
-                        </div>
-                        <div v-if="message.text">{{ message.text }}</div>
-                        <div v-else-if="message.button_id" class="fs-sm">
-                            Кнопка: {{ message.button_id }}
-                        </div>
-                        <a
-                            v-if="isImage(message) && (message.thumb || message.file)"
-                            class="d-block"
-                            :href="message.file || message.thumb || undefined"
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        <img
+                            class="img-fluid rounded"
+                            :src="message.thumb || message.file || undefined"
+                            :alt="message.fileName || 'Изображение'"
+                            style="max-height: 240px;"
                         >
-                            <img
-                                class="img-fluid rounded"
-                                :src="message.thumb || message.file || undefined"
-                                :alt="message.fileName || 'Изображение'"
-                                style="max-height: 240px;"
-                            >
-                        </a>
-                        <a
-                            v-else-if="message.file"
-                            class="d-block"
-                            :class="message.direction === 'outgoing' ? 'text-white' : ''"
-                            :href="message.file"
-                            target="_blank"
-                            rel="noopener noreferrer"
+                    </a>
+                    <a
+                        v-else-if="message.file"
+                        class="d-block"
+                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
+                        :href="message.file"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        {{ message.fileName || 'Открыть вложение' }}
+                    </a>
+                    <a
+                        v-if="locationUrl(message)"
+                        class="d-block"
+                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
+                        :href="locationUrl(message) || undefined"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Местоположение: {{ message.latitude }}, {{ message.longitude }}
+                    </a>
+                    <div class="fs-xs opacity-75 text-end d-flex align-items-center justify-content-end gap-1">
+                        <button
+                            v-if="message.direction === 'outgoing' && message.delivered !== true"
+                            class="btn btn-link text-danger p-0"
+                            type="button"
+                            title="Повторить отправку"
+                            :disabled="retryingMessageId === message.id"
+                            @click="retryMessage(message)"
                         >
-                            {{ message.fileName || 'Открыть вложение' }}
-                        </a>
-                        <a
-                            v-if="locationUrl(message)"
-                            class="d-block"
-                            :class="message.direction === 'outgoing' ? 'text-white' : ''"
-                            :href="locationUrl(message) || undefined"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            Местоположение: {{ message.latitude }}, {{ message.longitude }}
-                        </a>
-                        <div class="fs-xs opacity-75 text-end d-flex align-items-center justify-content-end gap-1">
-                            <button
-                                v-if="message.direction === 'outgoing' && message.delivered !== true"
-                                class="btn btn-link text-danger p-0"
-                                type="button"
-                                title="Повторить отправку"
-                                :disabled="retryingMessageId === message.id"
-                                @click="retryMessage(message)"
-                            >
-                                <i class="fa fa-exclamation-circle"></i>
-                            </button>
-                            <span>{{ messageTime(message.timestamp) }}</span>
-                        </div>
+                            <i class="fa fa-exclamation-circle"></i>
+                        </button>
+                        <span>{{ messageTime(message.timestamp) }}</span>
                     </div>
                 </div>
             </div>
         </div>
-    </WhenMounted>
+    </div>
 </template>

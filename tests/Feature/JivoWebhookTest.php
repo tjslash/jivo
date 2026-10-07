@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -89,6 +90,7 @@ it('does not duplicate a chat when the accepted webhook is delivered repeatedly'
 
 it('stores one message when Jivo delivers one message webhook', function () {
     config(['queue.default' => 'sync']);
+    Event::fake([JivoMessageCreated::class]);
 
     $response = $this->postJson('/api/v1/jivo/webhook', [
         'event' => 'CLIENT_MESSAGE',
@@ -110,6 +112,15 @@ it('stores one message when Jivo delivers one message webhook', function () {
         ->assertJson(['result' => 'ok']);
 
     $this->assertDatabaseCount('jivo_messages', 1);
+
+    $chat = JivoChat::query()->where('jivo_chat_id', 22129)->firstOrFail();
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->text === 'Одно входящее сообщение'
+            && $event->message->jivo_chat_id === $chat->id
+            && $event->broadcastOn()[0]->name === 'jivo-chat.'.$chat->id,
+    );
 });
 
 it('saves a chat when the accepted webhook contains a long page URL', function () {
