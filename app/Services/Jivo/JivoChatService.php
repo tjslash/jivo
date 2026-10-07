@@ -78,6 +78,7 @@ class JivoChatService
                 'latitude',
                 'longitude',
                 'direction',
+                'delivered',
                 'sender_id',
                 'sender_name',
                 'agent_id',

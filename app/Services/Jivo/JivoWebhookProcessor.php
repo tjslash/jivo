@@ -55,19 +55,6 @@ class JivoWebhookProcessor
     protected function handleClientMessage(array $payload): void
     {
         $sender = $payload['sender'] ?? [];
-        $senderId = $sender['id'] ?? null;
-        $jivoChatId = $payload['chat_id'] ?? null;
-
-        if (! is_scalar($senderId) || ! is_scalar($jivoChatId)
-            || (string) $senderId === ''
-            || ! preg_match('/^[0-9]+$/D', (string) $jivoChatId)) {
-            Log::channel('jivo')->warning('Jivo client message has no valid client or chat ID', [
-                'chat_id' => $jivoChatId,
-                'client_id' => $senderId,
-            ]);
-
-            return;
-        }
 
         DB::transaction(function () use ($payload) {
             $sender = $payload['sender'] ?? [];
@@ -224,6 +211,7 @@ class JivoWebhookProcessor
             'jivo_chat_id' => $chat->jivo_chat_id,
             'text' => $message['text'] ?? null,
             'direction' => 'incoming',
+            'delivered' => true,
             'sender_id' => $client->jivo_client_id,
             'sender_name' => $client->name,
             'timestamp' => $message['timestamp'] ?? now()->timestamp,

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
- * Выполняет бизнес-обработку входящих сообщений Chat API Jivo.
+ * Выполняет бизнес-обработку сообщений Chat API Jivo.
  */
 class JivoChatProcessor
 {
@@ -28,17 +28,6 @@ class JivoChatProcessor
         $senderId = $sender['id'] ?? null;
         $jivoChatId = $payload['chat_id'] ?? null;
         $messageText = $payload['message']['text'] ?? null;
-
-        if (! is_scalar($senderId) || ! is_scalar($jivoChatId)
-            || (string) $senderId === ''
-            || ! preg_match('/^[0-9]+$/D', (string) $jivoChatId)) {
-            Log::channel('jivo')->warning('Incoming Jivo Chat API message has no valid client or chat ID', [
-                'sender_id' => $senderId,
-                'chat_id' => $jivoChatId,
-            ]);
-
-            return;
-        }
 
         $client = JivoClient::updateOrCreate(
             ['jivo_client_id' => (string) $senderId],
@@ -136,6 +125,8 @@ class JivoChatProcessor
 
                 return;
             }
+        } else {
+            $message->update(['delivered' => true]);
         }
 
         broadcast(new JivoMessageCreated($message->fresh()));
