@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>jivo.itblag.ru — прототип</title>
+<style>
+  :root{
+    --bg:#f4f6f8;
+    --panel:#ffffff;
+    --border:#e3e7eb;
+    --text:#1f2a37;
+    --muted:#6b7280;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --success:#16a34a;
+    --warning:#f59e0b;
+    --danger:#dc2626;
+    --chip:#eef2ff;
+    --sidebar:#0f172a;
+    --sidebar-text:#cbd5e1;
+    --sidebar-active:#1e293b;
+    --shadow:0 1px 3px rgba(15,23,42,.06),0 1px 2px rgba(15,23,42,.04);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;
+  }
+  a{color:var(--primary);text-decoration:none}
+  button{font-family:inherit}
+
+  /* Layout */
+  .app{display:flex;min-height:100vh}
+  .sidebar{
+    width:230px;background:var(--sidebar);color:var(--sidebar-text);
+    display:flex;flex-direction:column;flex-shrink:0;
+  }
+  .sidebar .brand{
+    padding:18px 20px;font-weight:700;color:#fff;font-size:15px;
+    border-bottom:1px solid rgba(255,255,255,.08);
+    display:flex;align-items:center;gap:8px;
+  }
+  .sidebar .brand .dot{
+    width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;
+  }
+  .nav{padding:10px 0;flex:1}
+  .nav a{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 20px;color:var(--sidebar-text);font-size:13.5px;
+    border-left:3px solid transparent;
+  }
+  .nav a:hover{background:rgba(255,255,255,.04);color:#fff}
+  .nav a.active{
+    background:var(--sidebar-active);color:#fff;border-left-color:#3b82f6;
+  }
+  .nav .badge{
+    background:#ef4444;color:#fff;font-size:11px;padding:1px 7px;border-radius:10px;
+  }
+  .sidebar .user{
+    padding:14px 20px;border-top:1px solid rgba(255,255,255,.08);
+    font-size:12.5px;color:#94a3b8;
+  }
+  .sidebar .user b{color:#fff;display:block;font-size:13px}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .topbar{
+    background:#fff;border-bottom:1px solid var(--border);
+    padding:10px 22px;display:flex;align-items:center;justify-content:space-between;
+    box-shadow:var(--shadow);position:sticky;top:0;z-index:5;
+  }
+  .topbar .crumbs{color:var(--muted);font-size:13px}
+  .topbar .crumbs b{color:var(--text)}
+  .topbar .actions{display:flex;align-items:center;gap:14px;font-size:13px}
+  .icon-btn{
+    background:transparent;border:1px solid var(--border);border-radius:8px;
+    padding:6px 10px;cursor:pointer;color:var(--text);
+  }
+  .icon-btn:hover{background:#f8fafc}
+
+  .content{padding:22px;flex:1;min-width:0}
+  .page{display:none}
+  .page.active{display:block}
+
+  h1{font-size:20px;margin:0 0 4px}
+  h2{font-size:16px;margin:22px 0 10px}
+  .muted{color:var(--muted)}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+
+  /* Cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:8px}
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:14px 16px;box-shadow:var(--shadow);
+  }
+  .card .label{color:var(--muted);font-size:12.5px;margin-bottom:6px}
+  .card .value{font-size:22px;font-weight:700}
+  .card .value.green{color:var(--success)}
+  .card .value.warn{color:var(--warning)}
+  .card .value.red{color:var(--danger)}
+
+  /* Panels */
+  .panel{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    box-shadow:var(--shadow);overflow:hidden;
+  }
+  .panel + .panel{margin-top:16px}
+  .panel .head{
+    padding:12px 16px;border-bottom:1px solid var(--border);
+    font-weight:600;display:flex;justify-content:space-between;align-items:center;
+  }
+  .panel .body{padding:14px 16px}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:600;background:#fafbfc;font-size:12.5px}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#fafbfc}
+
+  /* Buttons */
+  .btn{
+    background:#fff;border:1px solid var(--border);border-radius:8px;
+    padding:7px 12px;cursor:pointer;font-size:13px;color:var(--text);
+  }
+  .btn:hover{background:#f8fafc}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.primary:hover{background:var(--primary-dark)}
+  .btn.danger{background:#fff;border-color:#fecaca;color:var(--danger)}
+  .btn.small{padding:4px 9px;font-size:12px;border-radius:6px}
+
+  /* Chips */
+  .chip{
+    display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;
+    background:var(--chip);color:var(--primary);font-weight:600;
+  }
+  .chip.green{background:#dcfce7;color:#15803d}
+  .chip.orange{background:#fef3c7;color:#b45309}
+  .chip.gray{background:#e5e7eb;color:#4b5563}
+  .chip.red{background:#fee2e2;color:#b91c1c}
+
+  /* Chat layout */
+  .chat-wrap{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+  .chat-list{max-height:calc(100vh - 200px);overflow:auto}
+  .chat-item{
+    padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer;
+    display:flex;gap:10px;align-items:flex-start;
+  }
+  .chat-item:hover{background:#fafbfc}
+  .chat-item.active{background:#eff6ff}
+  .chat-item .avatar{
+    width:34px;height:34px;border-radius:50%;background:#c7d2fe;color:#3730a3;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;
+    flex-shrink:0;
+  }
+  .chat-item .info{flex:1;min-width:0}
+  .chat-item .name{font-weight:600;font-size:13.5px}
+  .chat-item .meta{color:var(--muted);font-size:12px;margin-top:2px}
+  .status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+  .s-new{background:#ef4444}
+  .s-active{background:#22c55e}
+  .s-transferred{background:#94a3b8}
+  .s-closed{background:#334155}
+
+  .dialog{
+    display:flex;flex-direction:column;height:calc(100vh - 200px);
+    background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden;
+    box-shadow:var(--shadow);
+  }
+  .dialog .head{
+    padding:12px 16px;border-bottom:1px solid var(--border);
+    display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  .dialog .head .title{font-weight:600}
+  .dialog .head .sub{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+  .dialog .messages{
+    flex:1;overflow:auto;padding:16px;background:#f8fafc;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .msg{max-width:70%;padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.4}
+  .msg .time{font-size:11px;color:var(--muted);margin-top:4px}
+  .msg.in{background:#fff;border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:4px}
+  .msg.out{background:#2563eb;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+  .msg.out .time{color:#c7d2fe}
+  .msg .attach{display:inline-block;background:rgba(0,0,0,.06);padding:2px 8px;border-radius:6px;margin-top:4px;font-size:12px}
+  .composer{
+    border-top:1px solid var(--border);padding:10px 12px;background:#fff;
+    display:flex;gap:8px;align-items:center;
+  }
+  .composer input[type=text]{
+    flex:1;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13.5px;
+    outline:none;
+  }
+  .composer input[type=text]:focus{border-color:var(--primary)}
+  .tool{
+    background:transparent;border:none;cursor:pointer;font-size:16px;padding:6px 8px;border-radius:6px;
+  }
+  .tool:hover{background:#f1f5f9}
+
+  /* Filters */
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .filters select,.filters input{
+    border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;background:#fff;
+  }
+
+  /* Form */
+  .form-row{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .form-row label{font-size:12.5px;color:var(--muted)}
+  .form-row input,.form-row select,.form-row textarea{
+    border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13.5px;
+    font-family:inherit;background:#fff;outline:none;
+  }
+  .form-row textarea{resize:vertical;min-height:70px}
+  .form-row input:focus,.form-row select:focus,.form-row textarea:focus{border-color:var(--primary)}
+  .rule{
+    background:#fafbfc;border:1px dashed var(--border);border-radius:10px;padding:14px;margin-bottom:12px;
+  }
+  .rule .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .rule .row select,.rule .row input{
+    border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;background:#fff;
+  }
+  .ai-box{
+    background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;margin-top:8px;
+  }
+  .ai-box textarea{width:100%;border:1px solid #bfdbfe;border-radius:8px;padding:8px;font-family:inherit;font-size:13.5px;min-height:60px;outline:none}
+
+  /* Tabs */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;flex-wrap:wrap}
+  .tab{
+    padding:9px 14px;cursor:pointer;font-size:13.5px;color:var(--muted);
+    border-bottom:2px solid transparent;background:transparent;border:none;
+  }
+  .tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+
+  /* Chart placeholder */
+  .chart{
+    height:120px;background:linear-gradient(180deg,#eff6ff,#fff);border:1px solid var(--border);
+    border-radius:10px;display:flex;align-items:flex-end;padding:10px;gap:4px;
+  }
+  .chart .bar{flex:1;background:#93c5fd;border-radius:3px 3px 0 0;min-height:6px}
+  .chart .bar.hi{background:#2563eb}
+
+  /* Login */
+  .login-screen{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#0f172a,#1e3a8a);
+    padding:20px;
+  }
+  .login-card{
+    background:#fff;border-radius:16px;padding:34px 30px;max-width:420px;width:100%;
+    box-shadow:0 20px 50px rgba(0,0,0,.25);text-align:center;
+  }
+  .login-card h1{font-size:20px;margin-bottom:6px}
+  .login-card p{color:var(--muted);font-size:13px;margin:6px 0 22px}
+  .login-card button{width:100%;padding:12px;font-size:14px}
+
+  /* Modal */
+  .modal-bg{
+    display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);
+    align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .modal-bg.active{display:flex}
+  .modal{
+    background:#fff;border-radius:14px;max-width:460px;width:100%;overflow:hidden;
+    box-shadow:0 20px 50px rgba(0,0,0,.3);
+  }
+  .modal .head{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:600}
+  .modal .body{padding:16px 18px}
+  .modal .foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+
+  .status-toggle{display:flex;gap:8px;flex-wrap:wrap}
+  .status-toggle .opt{
+    border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:12.5px;cursor:pointer;background:#fff;
+  }
+  .status-toggle .opt.active{background:#eff6ff;border-color:#bfdbfe;color:var(--primary);font-weight:600}
+
+  /* Responsive */
+  @media (max-width:900px){
+    .sidebar{width:70px}
+    .sidebar .brand span.txt{display:none}
+    .nav a span.txt{display:none}
+    .nav a{justify-content:center;padding:12px}
+    .sidebar .user{display:none}
+    .chat-wrap{grid-template-columns:1fr}
+    .chat-list{max-height:220px}
+  }
+  @media (max-width:600px){
+    .content{padding:14px}
+    .topbar{padding:10px 14px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ ЛОГИН ============ -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <h1>jivo.itblag.ru</h1>
+    <p>Вход в сервис управления диалогами с клиентами. Авторизация по токену CRM itblag.ru.</p>
+    <button class="btn primary" onclick="enterApp()">Войти через CRM itblag.ru</button>
+    <p style="margin-top:18px;font-size:12px">
+      Нет доступа? Обратитесь к администратору сервиса.
+    </p>
+  </div>
+</div>
+
+<!-- ============ ПРИЛОЖЕНИЕ ============ -->
+<div class="app" id="app" style="display:none">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand"><span class="dot"></span><span class="txt">jivo.itblag.ru</span></div>
+    <nav class="nav" id="mainNav">
+      <a href="#" data-page="dashboard" class="active"><span class="txt">Дашборд</span></a>
+      <a href="#" data-page="chats"><span class="txt">Чаты</span><span class="badge">3</span></a>
+      <a href="#" data-page="stats"><span class="txt">Статистика</span></a>
+      <a href="#" data-page="journal"><span class="txt">Журнал</span></a>
+      <a href="#" data-page="settings"><span class="txt">Настройки</span></a>
+      <a href="#" data-page="profile"><span class="txt">Профиль</span></a>
+    </nav>
+    <div class="user">
+      <b>Иванов Иван</b>
+      Менеджер • Отдел «Ремонт»
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div class="crumbs">jivo.itblag.ru / <b id="crumb">Дашборд</b></div>
+      <div class="actions">
+        <button class="icon-btn" title="Уведомления">🔔 3</button>
+        <button class="icon-btn" title="Сменить роль (демо)" onclick="switchRole()">👤 Роль</button>
+        <button class="icon-btn" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ========== ДАШБОРД ========== -->
+      <section class="page active" id="page-dashboard">
+        <h1>Дашборд</h1>
+        <div class="sub">Сводка по вашим диалогам за сегодня</div>
+
+        <div class="cards">
+          <div class="card"><div class="label">Новые обращения</div><div class="value">5</div></div>
+          <div class="card"><div class="label">Активные диалоги</div><div class="value green">3</div></div>
+          <div class="card"><div class="label">Закрыто сегодня</div><div class="value">12</div></div>
+          <div class="card"><div class="label">Средняя оценка</div><div class="value warn">4.7</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="head">
+            Активные чаты
+            <button class="btn small" onclick="go('chats')">Все чаты →</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Клиент</th><th>Канал</th><th>Статус</th><th>Время</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Иван Петров</td><td>Авито</td>
+                <td><span class="status-dot s-new"></span>Новый</td>
+                <td>2 мин назад</td>
+                <td><button class="btn small primary" onclick="go('chats')">Открыть</button></td>
+              </tr>
+              <tr>
+                <td>Мария Кузнецова</td><td>Дром.ру</td>
+                <td><span class="status-dot s-active"></span>В работе</td>
+                <td>5 мин</td>
+                <td><button class="btn small" onclick="go('chats')">Открыть</button></td>
+              </tr>
+              <tr>
+                <td>Пётр Сидоров</td><td>Сайт top-ctm.ru</td>
+                <td><span class="status-dot s-transferred"></span>Передан</td>
+                <td>1 ч</td>
+                <td><button class="btn small" onclick="go('chats')">Открыть</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <div class="head">Статус доступности</div>
+          <div class="body">
+            <div class="status-toggle" id="statusToggle">
+              <div class="opt active" onclick="setStatus(this)">Доступен</div>
+              <div class="opt" onclick="setStatus(this)">Пауза</div>
+              <div class="opt" onclick="setStatus(this)">Отпуск</div>
+              <div class="opt" onclick="setStatus(this)">Больничный</div>
+            </div>
+            <p class="muted" style="font-size:12.5px;margin:12px 0 0">
+              В статусе «Отпуск» и «Больничный» новые обращения не назначаются.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== ЧАТЫ ========== -->
+      <section class="page" id="page-chats">
+        <h1>Чаты</h1>
+        <div class="sub">Ваши диалоги с клиентами</div>
+
+        <div class="filters">
+          <select><option>Все статусы</option><option>Новые</option><option>В работе</option><option>Переданные</option><option>Закрытые</option></select>
+          <select><option>Все каналы</option><option>Авито</option><option>Дром.ру</option><option>Сайт</option></select>
+          <select><option>За сегодня</option><option>За неделю</option><option>За месяц</option></select>
+          <input type="text" placeholder="Поиск по имени или телефону">
+        </div>
+
+        <div class="chat-wrap">
+          <!-- Список -->
+          <div class="panel chat-list">
+            <div class="chat-item active" onclick="selectChat(this,'Иван Петров','Авито','+7 999 123-45-67')">
+              <div class="avatar">ИП</div>
+              <div class="info">
+                <div class="name"><span class="status-dot s-new"></span>Иван Петров</div>
+                <div class="meta">Авито • 2 мин назад</div>
+              </div>
+            </div>
+            <div class="chat-item" onclick="selectChat(this,'Мария Кузнецова','Дром.ру','+7 999 222-33-44')">
+              <div class="avatar">МК</div>
+              <div class="info">
+                <div class="name"><span class="status-dot s-active"></span>Мария Кузнецова</div>
+                <div class="meta">Дром.ру • 5 мин</div>
+              </div>
+            </div>
+            <div class="chat-item" onclick="selectChat(this,'Пётр Сидоров','Сайт top-ctm.ru','+7 999 555-66-77')">
+              <div class="avatar">ПС</div>
+              <div class="info">
+                <div class="name"><span class="status-dot s-transferred"></span>Пётр Сидоров</div>
+                <div class="meta">Сайт • 1 ч</div>
+              </div>
+            </div>
+            <div class="chat-item" onclick="selectChat(this,'Анна Лебедева','Авито','+7 999 888-99-00')">
+              <div class="avatar">АЛ</div>
+              <div class="info">
+                <div class="name"><span class="status-dot s-closed"></span>Анна Лебедева</div>
+                <div class="meta">Авито • закрыт</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Диалог -->
+          <div class="dialog">
+            <div class="head">
+              <div>
+                <div class="title" id="chatTitle">Иван Петров</div>
+                <div class="sub" id="chatSub">Авито • +7 999 123-45-67</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn small primary" id="acceptBtn" onclick="acceptChat()">Принять чат</button>
+                <button class="btn small" onclick="openModal('modalTransfer')">Передать</button>
+                <button class="btn small" onclick="alert('Создание обращения в CRM itblag.ru')">Создать в CRM</button>
+                <button class="btn small danger" onclick="closeChat()">Закрыть</button>
+              </div>
+            </div>
+            <div class="messages" id="messages">
+              <div class="msg in">
+                Здравствуйте, интересует ремонт двигателя. Сколько будет стоить?
+                <div class="time">10:01</div>
+              </div>
+              <div class="msg out">
+                Добрый день! Уточните, пожалуйста, модель автомобиля и год выпуска.
+                <div class="time">10:02 ✓✓</div>
+              </div>
+              <div class="msg in">
+                Toyota Camry, 2015
+                <span class="attach">📷 фото_авто.jpg</span>
+                <div class="time">10:03</div>
+              </div>
+            </div>
+            <div class="composer">
+              <button class="tool" title="Прикрепить файл">📎</button>
+              <button class="tool" title="Фото">🖼</button>
+              <button class="tool" title="Голосовое">🎤</button>
+              <button class="tool" title="Геопозиция">📍</button>
+              <button class="tool" title="Стикер">😊</button>
+              <input type="text" id="msgInput" placeholder="Введите сообщение…" onkeydown="if(event.key==='Enter')sendMsg()">
+              <button class="btn primary" onclick="sendMsg()">Отправить</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== СТАТИСТИКА ========== -->
+      <section class="page" id="page-stats">
+        <h1>Статистика</h1>
+        <div class="sub">Показатели отдела и менеджеров</div>
+
+        <div class="filters">
+          <select><option>Отдел «Ремонт»</option><option>Все отделы</option></select>
+          <input type="date" value="2026-10-01">
+          <input type="date" value="2026-10-08">
+          <select><option>По дням</option><option>По неделям</option><option>По месяцам</option><option>По годам</option></select>
+          <button class="btn small">Применить</button>
+          <button class="btn small">Экспорт CSV</button>
+          <button class="btn small">Экспорт Excel</button>
+        </div>
+
+        <div class="cards">
+          <div class="card"><div class="label">Всего обращений</div><div class="value">1 245</div></div>
+          <div class="card"><div class="label">Принято</div><div class="value green">1 180</div></div>
+          <div class="card"><div class="label">Передано</div><div class="value warn">65</div></div>
+          <div class="card"><div class="label">Не отвечено</div><div class="value red">42</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="head">Динамика обращений</div>
+          <div class="body">
+            <div class="chart">
+              <div class="bar" style="height:20%"></div>
+              <div class="bar" style="height:35%"></div>
+              <div class="bar" style="height:55%"></div>
+              <div class="bar" style="height:70%"></div>
+              <div class="bar hi" style="height:95%"></div>
+              <div class="bar" style="height:80%"></div>
+              <div class="bar" style="height:60%"></div>
+              <div class="bar" style="height:45%"></div>
+              <div class="bar" style="height:30%"></div>
+              <div class="bar" style="height:25%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="head">По менеджерам</div>
+          <table>
+            <thead>
+              <tr><th>Менеджер</th><th>Принято</th><th>Закрыто</th><th>Ср. время ответа</th><th>Оценка</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Иванов И.</td><td>210</td><td>205</td><td>4:12</td><td><span class="chip green">4.8</span></td></tr>
+              <tr><td>Петров П.</td><td>180</td><td>176</td><td>5:03</td><td><span class="chip green">4.6</span></td></tr>
+              <tr><td>Сидоров С.</td><td>150</td><td>140</td><td>6:20</td><td><span class="chip orange">4.2</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ========== ЖУРНАЛ ========== -->
+      <section class="page" id="page-journal">
+        <h1>Журнал действий</h1>
+        <div class="sub">Аудит событий по диалогам и сотрудникам</div>
+
+        <div class="filters">
+          <select><option>Все сотрудники</option><option>Иванов И.</option><option>Петров П.</option><option>Система</option></select>
+          <select><option>Все действия</option><option>Оповещение</option><option>Принял чат</option><option>Передал чат</option><option>Закрыл диалог</option><option>Создал в CRM</option></select>
+          <input type="date" value="2026-10-08">
+          <button class="btn small">Фильтр</button>
+          <button class="btn small">Экспорт журнала</button>
+        </div>
+
+        <div class="panel">
+          <table>
+            <thead>
+              <tr><th>Время</th><th>Сотрудник</th><th>Действие</th><th>Диалог</th><th>Детали</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>10:01</td><td>Система</td><td>Новое обращение</td><td>#10231</td><td>Авито</td></tr>
+              <tr><td>10:01</td><td>Система</td><td>Оповещение</td><td>#10231</td><td>TG → Иванов И.</td></tr>
+              <tr><td>10:02</td><td>Иванов И.</td><td>Принял чат</td><td>#10231</td><td>—</td></tr>
+              <tr><td>10:02</td><td>Система</td><td>Передал данные в Jivo</td><td>#10231</td><td>имя, должность, аватар</td></tr>
+              <tr><td>10:15</td><td>Иванов И.</td><td>Создал обращение в CRM</td><td>#10231</td><td>Сделка №554</td></tr>
+              <tr><td>10:40</td><td>Иванов И.</td><td>Закрыл диалог</td><td>#10231</td><td>Оценка клиента: 5</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ========== НАСТРОЙКИ ========== -->
+      <section class="page" id="page-settings">
+        <h1>Настройки сервиса</h1>
+        <div class="sub">Доступно администратору и РОП (в рамках своего отдела)</div>
+
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab(this,'tab-users')">Отделы и менеджеры</button>
+          <button class="tab" onclick="switchTab(this,'tab-rules')">Правила распределения</button>
+          <button class="tab" onclick="switchTab(this,'tab-notify')">Оповещения</button>
+          <button class="tab" onclick="switchTab(this,'tab-bot')">Сценарии бота</button>
+          <button class="tab" onclick="switchTab(this,'tab-integrations')">Интеграции</button>
+        </div>
+
+        <!-- Отделы и менеджеры -->
+        <div id="tab-users" class="tab-content">
+          <div class="panel">
+            <div class="head">
+              Отдел «Ремонт»
+              <button class="btn small primary">+ Добавить менеджера</button>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Менеджер</th><th>Статус</th><th>Загрузка</th><th>Оповещения</th><th>Действия</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Иванов И.</td>
+                  <td><span class="chip green">Доступен</span></td>
+                  <td>2 / 5</td>
+                  <td>Telegram, SMS</td>
+                  <td><button class="btn small">✎</button> <button class="btn small">⏸</button></td>
+                </tr>
+                <tr>
+                  <td>Петров П.</td>
+                  <td><span class="chip orange">Отпуск</span></td>
+                  <td>0 / 5</td>
+                  <td>Telegram</td>
+                  <td><button class="btn small">✎</button> <button class="btn small">▶</button></td>
+                </tr>
+                <tr>
+                  <td>Сидоров С.</td>
+                  <td><span class="chip gray">Пауза</span></td>
+                  <td>1 / 5</td>
+                  <td>MAX</td>
+                  <td><button class="btn small">✎</button> <button class="btn small">▶</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Правила распределения -->
+        <div id="tab-rules" class="tab-content" style="display:none">
+          <div class="panel">
+            <div class="head">Правила распределения обращений</div>
+            <div class="body">
+              <div class="form-row">
+                <label>Режим настройки</label>
+                <div class="status-toggle">
+                  <div class="opt active" onclick="setStatus(this)">Визуальный конструктор</div>
+                  <div class="opt" onclick="setStatus(this)">Описание текстом (AI)</div>
+                </div>
+              </div>
+
+              <div class="rule">
+                <div class="row">
+                  <b>Правило №1</b>
+                  <span class="chip">Приоритет 1</span>
+                </div>
+                <div class="row">
+                  Если <select><option>канал</option><option>город</option><option>тема</option></select>
+                  <select><option>=</option><option>≠</option><option>содержит</option></select>
+                  <input type="text" value="Авито">
+                </div>
+                <div class="row">
+                  И <select><option>город</option></select>
+                  <select><option>=</option></select>
+                  <input type="text" value="Москва">
+                </div>
+                <div class="row">
+                  То <select><option>отдел</option><option>менеджер</option></select>
+                  <select><option>Ремонт</option><option>Двигатели</option></select>
+                </div>
+              </div>
+
+              <div class="rule">
+                <div class="row">
+                  <b>Правило №2</b>
+                  <span class="chip">Приоритет 2</span>
+                </div>
+                <div class="row">
+                  Если <select><option>тема обращения</option></select>
+                  <select><option>содержит</option></select>
+                  <input type="text" value="ремонт двигателя">
+                </div>
+                <div class="row">
+                  То <select><option>отдел</option></select>
+                  <select><option>Двигатели</option></select>
+                </div>
+              </div>
+
+              <div class="ai-box">
+                <div style="font-weight:600;margin-bottom:6px">AI-описание правил (естественный язык)</div>
+                <textarea>Если клиент из Москвы и пишет про ремонт — направлять в отдел ремонта, кроме случаев, когда менеджер в отпуске.</textarea>
+                <div style="margin-top:8px">
+                  <button class="btn small primary">Проанализировать и сохранить</button>
+                </div>
+              </div>
+
+              <div class="form-row" style="margin-top:16px;max-width:320px">
+                <label>Таймаут принятия чата (мин)</label>
+                <input type="number" value="3">
+              </div>
+              <div class="form-row" style="max-width:320px">
+                <label>Количество повторов поиска менеджера</label>
+                <input type="number" value="3">
+              </div>
+
+              <button class="btn primary">Сохранить настройки</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Оповещения -->
+        <div id="tab-notify" class="tab-content" style="display:none">
+          <div class="panel">
+            <div class="head">Шаблоны оповещений</div>
+            <div class="body">
+              <div class="form-row">
+                <label>Каналы оповещения</label>
+                <div class="status-toggle">
+                  <div class="opt active" onclick="setStatus(this)">Telegram</div>
+                  <div class="opt active" onclick="setStatus(this)">SMS</div>
+                  <div class="opt" onclick="setStatus(this)">MAX</div>
+                  <div class="opt" onclick="setStatus(this)">Email</div>
+                  <div class="opt active" onclick="setStatus(this)">Push в сервисе</div>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Шаблон «Новый чат»</label>
+                <textarea>Новый диалог от {client_name} в канале {channel}. Откройте сервис, чтобы принять чат.</textarea>
+              </div>
+              <div class="form-row">
+                <label>Шаблон «Напоминание о неотвеченном чате»</label>
+                <textarea>Напоминание: диалог с {client_name} ждёт ответа уже {minutes} мин.</textarea>
+              </div>
+              <button class="btn primary">Сохранить</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Сценарии бота -->
+        <div id="tab-bot" class="tab-content" style="display:none">
+          <div class="panel">
+            <div class="head">Сценарии автоматического бота</div>
+            <div class="body">
+              <p class="muted">Бот включается, если менеджер не найден в отделе.</p>
+              <div class="form-row">
+                <label>Сценарий «Приветствие»</label>
+                <textarea>Здравствуйте! Сейчас все менеджеры заняты. Опишите, пожалуйста, ваш вопрос — я передам его специалисту.</textarea>
+              </div>
+              <div class="form-row">
+                <label>Сценарий «Уточнение контакта»</label>
+                <textarea>Оставьте, пожалуйста, ваш номер телефона и удобное время для звонка.</textarea>
+              </div>
+              <div class="form-row">
+                <label>Сценарий «Создание обращения в CRM»</label>
+                <textarea>Спасибо! Я создал обращение №{ticket_id}. Менеджер свяжется с вами в ближайшее время.</textarea>
+              </div>
+              <button class="btn primary">Сохранить</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Интеграции -->
+        <div id="tab-integrations" class="tab-content" style="display:none">
+          <div class="panel">
+            <div class="head">Интеграции</div>
+            <table>
+              <thead>
+                <tr><th>Система</th><th>Назначение</th><th>Статус</th><th>Действия</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Jivo Bot API</td>
+                  <td>Приём событий, отправка сообщений</td>
+                  <td><span class="chip green">Подключено</span></td>
+                  <td><button class="btn small">Настроить</button></td>
+                </tr>
+                <tr>
+                  <td>CRM itblag.ru</td>
+                  <td>Аутентификация, контакты, обращения</td>
+                  <td><span class="chip green">Подключено</span></td>
+                  <td><button class="btn small">Настроить</button></td>
+                </tr>
+                <tr>
+                  <td>Сайт top-ctm.ru (Joomla)</td>
+                  <td>Источник обращений через Jivo</td>
+                  <td><span class="chip green">Подключено</span></td>
+                  <td><button class="btn small">Настроить</button></td>
+                </tr>
+                <tr>
+                  <td>Telegram</td>
+                  <td>Оповещения</td>
+                  <td><span class="chip green">Подключено</span></td>
+                  <td><button class="btn small">Настроить</button></td>
+                </tr>
+                <tr>
+                  <td>SMS-шлюз</td>
+                  <td>Оповещения</td>
+                  <td><span class="chip orange">Требует настройки</span></td>
+                  <td><button class="btn small">Настроить</button></td>
+                </tr>
+                <tr>
+                  <td>MAX</td>
+                  <td>Оповещения</td>
+                  <td><span class="chip gray">Не подключено</span></td>
+                  <td><button class="btn small">Подключить</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== ПРОФИЛЬ ========== -->
+      <section class="page" id="page-profile">
+        <h1>Профиль</h1>
+        <div class="sub">Личные данные и настройки аккаунта</div>
+
+        <div class="panel">
+          <div class="head">Данные менеджера</div>
+          <div class="body">
+            <div class="form-row">
+              <label>Имя и фамилия</label>
+              <input type="text" value="Иванов Иван">
+            </div>
+            <div class="form-row">
+              <label>Должность</label>
+              <input type="text" value="Менеджер отдела «Ремонт»">
+            </div>
+            <div class="form-row">
+              <label>Аватар (передаётся в Jivo)</label>
+              <input type="file">
+            </div>
+            <div class="form-row">
+              <label>Отдел</label>
+              <input type="text" value="Ремонт" disabled>
+            </div>
+            <div class="form-row">
+              <label>Каналы оповещений</label>
+              <div class="status-toggle">
+                <div class="opt active" onclick="setStatus(this)">Telegram</div>
+                <div class="opt active" onclick="setStatus(this)">SMS</div>
+                <div class="opt" onclick="setStatus(this)">MAX</div>
+                <div class="opt" onclick="setStatus(this)">Email</div>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Статус доступности</label>
+              <div class="status-toggle">
+                <div class="opt active" onclick="setStatus(this)">Доступен</div>
+                <div class="opt" onclick="setStatus(this)">Пауза</div>
+                <div class="opt" onclick="setStatus(this)">Отпуск</div>
+                <div class="opt" onclick="setStatus(this)">Больничный</div>
+              </div>
+            </div>
+            <button class="btn primary">Сохранить</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============ МОДАЛКА ПЕРЕДАЧИ ============ -->
+<div class="modal-bg" id="modalTransfer">
+  <div class="modal">
+    <div class="head">Передать диалог</div>
+    <div class="body">
+      <p class="muted" style="margin-top:0">Клиент: <b>Иван Петров</b> (Авито)</p>
+      <div class="form-row">
+        <label>Причина передачи</label>
+        <select>
+          <option>Не профильный вопрос</option>
+          <option>Клиент просит другого специалиста</option>
+          <option>Перегрузка</option>
+          <option>Другое</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Рекомендованный системой менеджер</label>
+        <div class="status-toggle">
+          <div class="opt active" onclick="setStatus(this)">Петров П. (загрузка 2/5)</div>
+          <div class="opt" onclick="setStatus(this)">Сидоров С. (загрузка 3/5)</div>
+          <div class="opt" onclick="setStatus(this)">Выбрать вручную…</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Комментарий</label>
+        <textarea placeholder="Кратко опишите причину передачи"></textarea>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn" onclick="closeModal('modalTransfer')">Отмена</button>
+      <button class="btn primary" onclick="closeModal('modalTransfer');alert('Чат передан. Система оповестит нового менеджера.')">Передать</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Вход в приложение
+  function enterApp(){
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('app').style.display='flex';
+  }
+  function logout(){
+    document.getElementById('app').style.display='none';
+    document.getElementById('loginScreen').style.display='flex';
+  }
+
+  // Навигация
+  const navLinks = document.querySelectorAll('#mainNav a');
+  const pages = document.querySelectorAll('.page');
+  const crumb = document.getElementById('crumb');
+  const titles = {dashboard:'Дашборд',chats:'Чаты',stats:'Статистика',journal:'Журнал',settings:'Настройки',profile:'Профиль'};
+
+  function go(page){
+    navLinks.forEach(a=>a.classList.toggle('active', a.dataset.page===page));
+    pages.forEach(p=>p.classList.toggle('active', p.id==='page-'+page));
+    crumb.textContent = titles[page] || page;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  navLinks.forEach(a=>{
+    a.addEventListener('click', e=>{
+      e.preventDefault();
+      go(a.dataset.page);
+    });
+  });
+
+  // Статусы (переключатели)
+  function setStatus(el){
+    const parent = el.parentElement;
+    parent.querySelectorAll('.opt').forEach(o=>o.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  // Чаты
+  function selectChat(el, name, channel, phone){
+    document.querySelectorAll('.chat-item').forEach(c=>c.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('chatTitle').textContent = name;
+    document.getElementById('chatSub').textContent = channel + ' • ' + phone;
+    document.getElementById('messages').innerHTML =
+      '<div class="msg in">Здравствуйте, интересует ремонт двигателя. Сколько будет стоить?<div class="time">10:01</div></div>' +
+      '<div class="msg out">Добрый день! Уточните, пожалуйста, модель автомобиля и год выпуска.<div class="time">10:02 ✓✓</div></div>' +
+      '<div class="msg in">Toyota Camry, 2015<span class="attach">📷 фото_авто.jpg</span><div class="time">10:03</div></div>';
+    document.getElementById('acceptBtn').textContent = 'Принять чат';
+  }
+
+  function acceptChat(){
+    document.getElementById('acceptBtn').textContent = 'Чат принят ✓';
+    document.getElementById('acceptBtn').classList.remove('primary');
+    // Отправляем данные менеджера в Jivo (имитация)
+    console.log('Передаём в Jivo: имя=Иванов Иван, должность=Менеджер, аватар=...');
+  }
+
+  function sendMsg(){
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if(!text) return;
+    const box = document.getElementById('messages');
+    const now = new Date();
+    const t = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const div = document.createElement('div');
+    div.className = 'msg out';
+    div.innerHTML = text.replace(/</g,'&lt;') + '<div class="time">'+t+' ✓</div>';
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    input.value = '';
+  }
+
+  function closeChat(){
+    alert('Диалог закрыт. В Jivo отправлено событие о закрытии и запрос оценки клиента.');
+  }
+
+  // Модалки
+  function openModal(id){document.getElementById(id).classList.add('active')}
+  function closeModal(id){document.getElementById(id).classList.remove('active')}
+  document.querySelectorAll('.modal-bg').forEach(m=>{
+    m.addEventListener('click', e=>{ if(e.target===m) m.classList.remove('active'); });
+  });
+
+  // Табы в настройках
+  function switchTab(btn, id){
+    document.querySelectorAll('#page-settings .tab').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('#page-settings .tab-content').forEach(c=>c.style.display='none');
+    document.getElementById(id).style.display='block';
+  }
+
+  // Демо-переключение роли
+  const roles = [
+    {name:'Иванов Иван', role:'Менеджер • Отдел «Ремонт»'},
+    {name:'Петров Пётр', role:'РОП • Отдел «Ремонт»'},
+    {name:'Администратор', role:'Администратор сервиса'}
+  ];
+  let roleIdx = 0;
+  function switchRole(){
+    roleIdx = (roleIdx+1) % roles.length;
+    const r = roles[roleIdx];
+    document.querySelector('.sidebar .user').innerHTML = '<b>'+r.name+'</b>'+r.role;
+    // В демо просто показываем, что доступ к настройкам зависит от роли
+    if(roleIdx === 0){
+      // Менеджер — скрыть настройки
+      document.querySelector('#mainNav a[data-page="settings"]').style.display='none';
+    } else {
+      document.querySelector('#mainNav a[data-page="settings"]').style.display='flex';
+    }
+  }
+</script>
+</body>
+</html>
