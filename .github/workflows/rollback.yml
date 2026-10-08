@@ -6,20 +6,23 @@ on:
       environment:
         description: 'Целевое окружение'
         required: true
-        default: 'DEVELOPMENT'
+        default: 'PRODUCTION'
         type: choice
         options:
           - PRODUCTION
           - DEVELOPMENT
-      release:
-        description: 'Имя релиза для отката (например, 20260914073037). Оставьте пустым для отката на предыдущий.'
+      image_tag:
+        description: 'Тег Docker-образа; оставьте пустым для отката на предыдущую версию'
         required: false
         default: ''
       list_only:
-        description: 'Только показать список релизов (без отката)'
+        description: 'Только показать текущую и предыдущую версии'
         required: false
         type: boolean
         default: false
+
+permissions:
+  contents: read
 
 jobs:
   rollback:
@@ -27,104 +30,62 @@ jobs:
     environment: ${{ inputs.environment }}
 
     steps:
-      # Показываем список доступных релизов
-      - name: List available releases
-        id: list
+      - name: Roll back Docker image on server
         uses: appleboy/ssh-action@v1
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          LIST_ONLY: ${{ inputs.list_only }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
+          envs: IMAGE_TAG,DEPLOY_PATH,LIST_ONLY
           script: |
-            APP_DIR="${{ secrets.DEPLOY_PATH }}"
-            echo "=== Available releases (newest first) ==="
-            ls -1dt "$APP_DIR"/releases/*/ 2>/dev/null | head -20 | while read dir; do
-              name=$(basename "$dir")
-              marker=""
-              if [ "$(readlink -f "$APP_DIR/current")" = "$(readlink -f "$dir")" ]; then
-                marker=" <-- CURRENT"
-              fi
-              echo "$name$marker"
-            done
+            set -eu
 
-      # Выполняем откат
-      - name: Perform rollback
-        if: ${{ inputs.list_only == false }}
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            set -e
+            cd "$DEPLOY_PATH"
 
-            APP_DIR="${{ secrets.DEPLOY_PATH }}"
-            RELEASES_DIR="$APP_DIR/releases"
-            CURRENT_LINK="$APP_DIR/current"
-            TARGET="${{ inputs.release }}"
-
-            if [ ! -d "$RELEASES_DIR" ]; then
-              echo "❌ Releases directory not found: $RELEASES_DIR"
+            if [ ! -f .env ] || [ ! -f .deploy.env ] || [ ! -f mysql-root-password ] || [ ! -f compose.production.yaml ]; then
+              echo "Production configuration is missing in $DEPLOY_PATH"
               exit 1
             fi
 
-            # Если релиз не указан — берём предыдущий относительно current
-            if [ -z "$TARGET" ]; then
-              current_target=$(readlink -f "$CURRENT_LINK")
+            CURRENT_IMAGE_TAG="$(sed -n 's/^IMAGE_TAG=//p' .deploy.env | head -n 1)"
+            PREVIOUS_IMAGE_TAG="$(sed -n 's/^PREVIOUS_IMAGE_TAG=//p' .deploy.env | head -n 1)"
 
-              releases=($(ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null))
-
-              if [ ${#releases[@]} -lt 2 ]; then
-                echo "❌ Недостаточно релизов для отката (найдено: ${#releases[@]})"
-                exit 1
-              fi
-
-              for release in "${releases[@]}"; do
-                if [ "$(readlink -f "$release")" != "$current_target" ]; then
-                  TARGET=$(basename "$release")
-                  break
-                fi
-              done
-
-              if [ -z "$TARGET" ]; then
-                echo "❌ Предыдущий релиз не найден"
-                exit 1
-              fi
+            if [ "$LIST_ONLY" = "true" ]; then
+              printf 'Current image:   %s\nPrevious image:  %s\n' "$CURRENT_IMAGE_TAG" "$PREVIOUS_IMAGE_TAG"
+              exit 0
             fi
 
-            TARGET_DIR="$RELEASES_DIR/$TARGET"
+            TARGET_IMAGE_TAG="$IMAGE_TAG"
+            if [ -z "$TARGET_IMAGE_TAG" ]; then
+              TARGET_IMAGE_TAG="$PREVIOUS_IMAGE_TAG"
+            fi
 
-            if [ ! -d "$TARGET_DIR" ]; then
-              echo "❌ Release not found: $TARGET_DIR"
-              echo "Доступные релизы:"
-              ls -1dt "$RELEASES_DIR"/*/ | head -20
+            if [ -z "$TARGET_IMAGE_TAG" ]; then
+              echo "No previous image is recorded. Provide an image_tag to roll back."
               exit 1
             fi
 
-            echo "=== Rollback ==="
-            echo "Current: $(readlink -f "$CURRENT_LINK")"
-            echo "Target:  $TARGET_DIR"
+            case "$TARGET_IMAGE_TAG" in
+              *[!a-zA-Z0-9._-]*)
+                echo "Invalid Docker image tag: $TARGET_IMAGE_TAG"
+                exit 1
+                ;;
+            esac
 
-            # Переключаем симлинк
-            ln -sfn "$TARGET_DIR" "$CURRENT_LINK"
+            if [ "$TARGET_IMAGE_TAG" = "$CURRENT_IMAGE_TAG" ]; then
+              echo "The requested image is already active."
+              exit 1
+            fi
 
-            # Сбрасываем кэш автозагрузки
-            rm -f "$TARGET_DIR/administrator/cache/autoload_psr4.php"
+            IMAGE_TAG="$TARGET_IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml pull
+            IMAGE_TAG="$TARGET_IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
 
-            echo "✅ Rollback завершён. Текущий релиз: $TARGET"
-            ls -la "$CURRENT_LINK"
+            printf 'IMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$TARGET_IMAGE_TAG" "$CURRENT_IMAGE_TAG" > .deploy.env.tmp
+            mv .deploy.env.tmp .deploy.env
 
-      # Очищаем кеш OPcache
-      - name: Reset OPcache via HTTP
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            URL="${{ vars.SITE_URL }}/opcache-reset.php"
-            echo "🔄 Resetting OPcache..."
-            curl -sS "$URL" || echo "⚠️  OPcache reset failed"
+            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml ps
