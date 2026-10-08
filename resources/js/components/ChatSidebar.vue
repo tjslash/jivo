@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 interface Chat {
     id: number;
     jivo_chat_id: number;
     status: string;
+    url: string | null;
+    channel_type: string | null;
     client: {
         name: string | null;
-        email: string | null;
+        description: string | null;
+        has_contacts: boolean;
     } | null;
 }
 
@@ -19,6 +22,11 @@ const chats = ref<Chat[]>([]);
 const search = ref('');
 const loading = ref(true);
 const error = ref(false);
+const refreshError = ref(false);
+let chatListRequest = 0;
+let echoClient: typeof import('../echo').default | null = null;
+let componentIsMounted = false;
+const chatListChannel = 'jivo-chats';
 
 const filteredChats = computed(() => {
     const query = search.value.trim().toLowerCase();
@@ -29,26 +37,34 @@ const filteredChats = computed(() => {
 
     return chats.value.filter((chat) => {
         const name = chat.client?.name ?? '';
-        const email = chat.client?.email ?? '';
+        const url = chat.url ?? '';
+        const externalId = String(chat.jivo_chat_id);
 
-        return `${name} ${email}`.toLowerCase().includes(query);
+        return `${name} ${url} ${externalId}`.toLowerCase().includes(query);
     });
 });
 
 const onlineChats = computed(() =>
     filteredChats.value.filter((chat) =>
-        ['active', 'accepted', 'open', 'pending'].includes(chat.status),
+        ['accepted'].includes(chat.status),
     ),
 );
 
 const offlineChats = computed(() =>
     filteredChats.value.filter(
-        (chat) => !['active', 'accepted', 'open', 'pending'].includes(chat.status),
+        (chat) => ['closed'].includes(chat.status),
     ),
 );
 
 function chatName(chat: Chat): string {
-    return chat.client?.name || chat.client?.email || `Чат #${chat.jivo_chat_id}`;
+    return chat.client?.name || `Чат #${chat.jivo_chat_id}`;
+}
+
+function chatDescription(chat: Chat): string {
+    return chat.url
+        || chat.client?.description
+        || chat.channel_type
+        || 'Чат Jivo';
 }
 
 function selectChat(chat: Chat): void {
@@ -56,8 +72,14 @@ function selectChat(chat: Chat): void {
 }
 
 async function loadChats(): Promise<void> {
-    loading.value = true;
+    const requestId = ++chatListRequest;
+
+    if (chats.value.length === 0) {
+        loading.value = true;
+    }
+
     error.value = false;
+    refreshError.value = false;
 
     try {
         const response = await fetch(props.apiUrl, {
@@ -71,15 +93,47 @@ async function loadChats(): Promise<void> {
         }
 
         const payload = (await response.json()) as { data?: Chat[] };
-        chats.value = payload.data ?? [];
+        if (requestId === chatListRequest) {
+            chats.value = payload.data ?? [];
+        }
     } catch {
-        error.value = true;
+        if (requestId === chatListRequest) {
+            if (chats.value.length === 0) {
+                error.value = true;
+            } else {
+                refreshError.value = true;
+            }
+        }
     } finally {
-        loading.value = false;
+        if (requestId === chatListRequest) {
+            loading.value = false;
+        }
     }
 }
 
-onMounted(loadChats);
+onMounted(() => {
+    componentIsMounted = true;
+    void import('../echo').then(({ default: echo }) => {
+        if (!componentIsMounted) {
+            return;
+        }
+
+        echoClient = echo;
+        echoClient.channel(chatListChannel)
+            .listen('.chat.updated', () => {
+                void loadChats();
+            });
+    });
+    void loadChats();
+});
+
+onUnmounted(() => {
+    componentIsMounted = false;
+
+    if (echoClient) {
+        echoClient.leave(chatListChannel);
+    }
+});
 </script>
 
 <template>
@@ -97,6 +151,12 @@ onMounted(loadChats);
                 </span>
             </div>
         </form>
+        <div v-if="refreshError" class="px-3 py-2 text-danger">
+            Не удалось обновить список чатов.
+            <button class="btn btn-link p-0" type="button" @click="loadChats">
+                Повторить
+            </button>
+        </div>
         <div class="block-content block-content-sm block-content-full bg-body-light">
             <span class="text-uppercase fs-sm fw-bold">Онлайн</span>
         </div>
@@ -120,7 +180,7 @@ onMounted(loadChats);
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fs-sm text-muted">{{ chat.client?.email || 'Активный чат' }}</div>
+                            <div class="fs-sm text-muted">{{ chatDescription(chat) }}</div>
                         </div>
                     </a>
                 </li>
@@ -142,7 +202,7 @@ onMounted(loadChats);
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fw-normal fs-sm text-muted">{{ chat.client?.email || 'Завершённый чат' }}</div>
+                            <div class="fw-normal fs-sm text-muted">{{ chatDescription(chat) }}</div>
                         </div>
                     </a>
                 </li>

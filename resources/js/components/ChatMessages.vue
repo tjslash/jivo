@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
-import echo from '../echo';
 
 interface ChatMessage {
     id: number;
     type: string;
     text: string | null;
-    attachment_url: string | null;
+    button_id: string | null;
+    file: string | null;
+    fileName: string | null;
+    file_size: number | null;
+    mime_type: string | null;
+    thumb: string | null;
+    latitude: string | null;
+    longitude: string | null;
     direction: 'incoming' | 'outgoing';
-    delivered: boolean;
+    delivered?: boolean | null;
     sender_name: string | null;
     timestamp: number;
     pending?: boolean;
@@ -31,6 +37,8 @@ const retryingMessageId = ref<number | null>(null);
 const messagesRoot = ref<HTMLElement | null>(null);
 const messagesContainer = ref<HTMLElement | null>(null);
 let subscribedChannel: string | null = null;
+let echoClient: typeof import('../echo').default | null = null;
+let componentIsMounted = false;
 
 async function scrollToLatestMessage(): Promise<void> {
     await nextTick();
@@ -49,12 +57,16 @@ function handleChatSelected(event: Event): void {
 }
 
 function subscribeToChat(chatId: number): void {
+    if (!echoClient) {
+        return;
+    }
+
     if (subscribedChannel !== null) {
-        echo.leave(subscribedChannel);
+        echoClient.leave(subscribedChannel);
     }
 
     subscribedChannel = `jivo-chat.${chatId}`;
-    echo.channel(subscribedChannel)
+    echoClient.channel(subscribedChannel)
         .listen('.message.created', (message: ChatMessage) => {
             handleMessageReceived(new CustomEvent('chat-message-received', {
                 detail: message,
@@ -71,9 +83,16 @@ function handleMessageSending(event: Event): void {
 
     messages.value.push({
         id: -Date.now(),
-        type: 'text',
+        type: 'TEXT',
         text: detail.text,
-        attachment_url: null,
+        button_id: null,
+        file: null,
+        fileName: null,
+        file_size: null,
+        mime_type: null,
+        thumb: null,
+        latitude: null,
+        longitude: null,
         direction: 'outgoing',
         delivered: false,
         sender_name: null,
@@ -225,9 +244,35 @@ function messageTime(timestamp: number): string {
     });
 }
 
+function isImage(message: ChatMessage): boolean {
+    return message.type.toLowerCase() === 'image'
+        || message.mime_type?.startsWith('image/') === true;
+}
+
+function locationUrl(message: ChatMessage): string | null {
+    if (message.latitude === null || message.longitude === null) {
+        return null;
+    }
+
+    return `https://www.google.com/maps?q=${encodeURIComponent(`${message.latitude},${message.longitude}`)}`;
+}
+
 onMounted(() => {
+    componentIsMounted = true;
     messagesContainer.value = messagesRoot.value?.parentElement
         ?? messagesRoot.value;
+
+    void import('../echo').then(({ default: echo }) => {
+        if (!componentIsMounted) {
+            return;
+        }
+
+        echoClient = echo;
+        if (selectedChatId.value) {
+            subscribeToChat(selectedChatId.value);
+        }
+    });
+
     window.addEventListener('chat-selected', handleChatSelected);
     window.addEventListener('chat-message-sending', handleMessageSending);
     window.addEventListener('chat-message-sent', handleMessageSent);
@@ -235,13 +280,14 @@ onMounted(() => {
     window.addEventListener('chat-message-received', handleMessageReceived);
 });
 onUnmounted(() => {
+    componentIsMounted = false;
     window.removeEventListener('chat-selected', handleChatSelected);
     window.removeEventListener('chat-message-sending', handleMessageSending);
     window.removeEventListener('chat-message-sent', handleMessageSent);
     window.removeEventListener('chat-message-send-failed', handleMessageSendFailed);
     window.removeEventListener('chat-message-received', handleMessageReceived);
-    if (subscribedChannel !== null) {
-        echo.leave(subscribedChannel);
+    if (subscribedChannel !== null && echoClient) {
+        echoClient.leave(subscribedChannel);
     }
 });
 </script>
@@ -283,19 +329,46 @@ onUnmounted(() => {
                         {{ message.sender_name }}
                     </div>
                     <div v-if="message.text">{{ message.text }}</div>
+                    <div v-else-if="message.button_id" class="fs-sm">
+                        Кнопка: {{ message.button_id }}
+                    </div>
                     <a
-                        v-if="message.attachment_url"
+                        v-if="isImage(message) && (message.thumb || message.file)"
                         class="d-block"
-                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
-                        :href="message.attachment_url"
+                        :href="message.file || message.thumb || undefined"
                         target="_blank"
                         rel="noopener noreferrer"
                     >
-                        Открыть вложение
+                        <img
+                            class="img-fluid rounded"
+                            :src="message.thumb || message.file || undefined"
+                            :alt="message.fileName || 'Изображение'"
+                            style="max-height: 240px;"
+                        >
+                    </a>
+                    <a
+                        v-else-if="message.file"
+                        class="d-block"
+                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
+                        :href="message.file"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        {{ message.fileName || 'Открыть вложение' }}
+                    </a>
+                    <a
+                        v-if="locationUrl(message)"
+                        class="d-block"
+                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
+                        :href="locationUrl(message) || undefined"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Местоположение: {{ message.latitude }}, {{ message.longitude }}
                     </a>
                     <div class="fs-xs opacity-75 text-end d-flex align-items-center justify-content-end gap-1">
                         <button
-                            v-if="message.direction === 'outgoing' && !message.delivered"
+                            v-if="message.direction === 'outgoing' && message.delivered !== true"
                             class="btn btn-link text-danger p-0"
                             type="button"
                             title="Повторить отправку"

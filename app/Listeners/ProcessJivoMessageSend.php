@@ -30,8 +30,6 @@ class ProcessJivoMessageSend implements ShouldQueue
     {
         $this->processor->send(
             $event->chat,
-            $event->text,
-            $event->agent,
             $event->message,
         );
     }

@@ -14,42 +14,16 @@ return new class extends Migration
         Schema::create('jivo_chats', function (Blueprint $table) {
             $table->comment('Таблица чатов Jivo');
             $table->id();
-
-            // ID чата из Jivo
-            $table->unsignedBigInteger('jivo_chat_id')->unique()->index()->comment('ID чата в Jivo');
-
-            // Связь с клиентом в нашей базе
-            $table->foreignId('jivo_client_id')->nullable()->constrained('jivo_clients')->nullOnDelete()->comment('Связь с клиентом в нашей базе');
-
-            // Информация о странице, с которой пришел клиент
-            $table->string('page_url')->nullable()->comment('URL страницы, с которой пришел клиент');
-            $table->string('page_title')->nullable()->comment('Заголовок страницы, с которой пришел клиент');
-
-            // UTM-метки
-            $table->string('utm_source')->nullable()->comment('UTM источник трафика');
-            $table->string('utm_campaign')->nullable()->comment('UTM кампания');
-            $table->string('utm_medium')->nullable()->comment('UTM канал');
-            $table->string('utm_content')->nullable()->comment('UTM содержание');
-            $table->string('utm_term')->nullable()->comment('UTM ключевое слово');
-
-            // Гео-данные
-            $table->string('geo_country')->nullable()->comment('Страна');
-            $table->string('geo_city')->nullable()->comment('Город');
-            $table->string('geo_ip')->nullable()->comment('IP-адрес');
-
-            // Оператор, принявший чат
-            $table->unsignedBigInteger('agent_id')->nullable()->comment('ID оператора');
-            $table->string('agent_name')->nullable()->comment('Имя оператора');
-            $table->string('agent_email')->nullable()->comment('Email оператора');
-
-            // Статус: 'accepted', 'finished' и т.д.
-            $table->string('status')->default('accepted');
-
-            // Время начала/окончания
+            $table->unsignedBigInteger('jivo_chat_id')->unique()->index()->comment('Идентификатор чата в Jivo');
+            $table->string('jivo_client_id')->index()->comment('Идентификатор клиента в Jivo');
+            $table->foreignId('client_id')->nullable()->constrained('jivo_clients')->nullOnDelete()->comment('Связь с клиентом в нашей базе');
+            $table->string('channel_id')->nullable()->comment('Идентификатор канала');
+            $table->string('channel_type')->nullable()->comment('Тип канала');
+            $table->string('url')->nullable()->comment('Адрес страницы, с которой написал клиент');
+            $table->string('status')->default('accepted')->comment('Статус чата');
             $table->timestamp('accepted_at')->nullable()->comment('Время начала чата');
             $table->timestamp('finished_at')->nullable()->comment('Время окончания чата');
-
-            $table->json('meta')->nullable()->comment('Мета-данные чата');
+            $table->json('meta')->nullable()->comment('Дополнительные параметры');
             $table->timestamps();
         });
     }

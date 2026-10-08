@@ -2,8 +2,13 @@
 
 namespace App\Services\Jivo;
 
+use App\Enums\JivoWebhookEvent;
+use App\Events\JivoAgentInfo;
+use App\Events\JivoChatListUpdated;
+use App\Events\JivoMessageCreated;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
+use App\Models\JivoMessage;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,19 +25,24 @@ class JivoWebhookProcessor
      */
     public function handle(array $payload): void
     {
-        $eventName = $payload['event_name'] ?? null;
+        $event = $payload['event'] ?? null;
+        $webhookEvent = is_string($event) ? JivoWebhookEvent::tryFrom($event) : null;
 
         try {
-            match ($eventName) {
-                'chat_accepted' => $this->handleChatAccepted($payload),
-                'client_updated' => $this->handleClientUpdated($payload),
-                'chat_updated' => $this->handleChatUpdated($payload),
-                'chat_finished' => $this->handleChatFinished($payload),
-                default => Log::channel('jivo')->debug('Unhandled Jivo event', ['event' => $eventName]),
+            match ($webhookEvent) {
+                JivoWebhookEvent::ClientMessage => $this->handleClientMessage($payload),
+                JivoWebhookEvent::AgentUnavailable => $this->handleAgentUnavailable($payload),
+                JivoWebhookEvent::ChatClosed => $this->handleChatClosed($payload),
+                JivoWebhookEvent::ClientRated => $this->handleClientRated($payload),
+                JivoWebhookEvent::ClientTyping => $this->handleClientTyping($payload),
+                JivoWebhookEvent::ClientUnfinishedMessage => $this->handleClientUnfinishedMessage($payload),
+                JivoWebhookEvent::ClientUpdated => $this->handleClientUpdated($payload),
+                JivoWebhookEvent::ClientStatusMessage => $this->handleClientStatusMessage($payload),
+                default => Log::channel('jivo')->debug('Unhandled Jivo event', ['event' => $event]),
             };
         } catch (\Throwable $e) {
             Log::channel('jivo')->error('Jivo Webhook Processing Error', [
-                'event' => $eventName,
+                'event' => $event,
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -40,76 +50,193 @@ class JivoWebhookProcessor
     }
 
     /**
-     * Обрабатывает событие принятия чата.
+     * Обрабатывает событие отправки сообщения клиентом.
      *
      * @param  array  $payload  Данные события.
      */
-    protected function handleChatAccepted(array $payload): void
+    protected function handleClientMessage(array $payload): void
     {
-        DB::transaction(function () use ($payload) {
-            $visitor = $payload['visitor'] ?? [];
-            $session = $payload['session'] ?? [];
-            $geoIp = $session['geoip'] ?? [];
-            $page = $payload['page'] ?? [];
-            $agent = $payload['agent'] ?? [];
-            $assignedAgent = $payload['assigned_agent'] ?? [];
+        $chatModel = DB::transaction(function () use ($payload): JivoChat {
+            $sender = $payload['sender'] ?? [];
+            $channel = $payload['channel'] ?? [];
+            $message = $payload['message'] ?? [];
 
-            $now = now();
-            $clientId = (string) ($visitor['number'] ?? uniqid('jivo_'));
-            $clientData = [
-                'jivo_client_id' => $clientId,
-                'name' => $visitor['name'] ?? null,
-                'email' => $visitor['email'] ?? null,
-                'phone' => $visitor['phone'] ?? null,
-                'description' => $visitor['description'] ?? null,
-                'chats_count' => $visitor['chats_count'] ?? 0,
-                'assigned_agent_id' => $assignedAgent['id'] ?? null,
-                'assigned_agent_name' => $assignedAgent['name'] ?? null,
-                'assigned_agent_email' => $assignedAgent['email'] ?? null,
-                'updated_at' => $now,
-                'created_at' => $now,
-            ];
+            $clientModel = $this->upsertClient($sender);
+            $chatModel = $this->upsertChat($payload, $sender, $channel, $clientModel);
+            $messageModel = JivoMessage::create($this->buildMessageData($chatModel, $clientModel, $message));
 
-            JivoClient::query()->upsert(
-                [$clientData],
-                ['jivo_client_id'],
-                array_keys(array_diff_key($clientData, [
-                    'jivo_client_id' => true,
-                    'created_at' => true,
-                ])),
-            );
-            $client = JivoClient::query()
-                ->where('jivo_client_id', $clientId)
-                ->firstOrFail();
+            broadcast(new JivoMessageCreated($messageModel->fresh()));
 
-            $chatData = [
-                'jivo_chat_id' => $payload['chat_id'],
-                'jivo_client_id' => $client->id,
-                'page_url' => $page['url'] ?? null,
-                'page_title' => $page['title'] ?? null,
-                'utm_source' => $session['utm_json']['source'] ?? null,
-                'utm_campaign' => $session['utm_json']['campaign'] ?? null,
-                'utm_medium' => $session['utm_json']['medium'] ?? null,
-                'utm_content' => $session['utm_json']['content'] ?? null,
-                'utm_term' => $session['utm_json']['term'] ?? null,
-                'geo_country' => $geoIp['country'] ?? null,
-                'geo_city' => $geoIp['city'] ?? null,
-                'geo_ip' => $session['ip_addr'] ?? null,
-                'agent_id' => $agent['id'] ?? null,
-                'agent_name' => $agent['name'] ?? null,
-                'agent_email' => $agent['email'] ?? null,
-                'status' => 'accepted',
-                'accepted_at' => Carbon::createFromTimestamp($payload['event_timestamp'] ?? now()->timestamp),
-                'updated_at' => $now,
-                'created_at' => $now,
-            ];
+            event(new JivoAgentInfo($chatModel->fresh()));
 
-            JivoChat::query()->upsert(
-                [$chatData],
-                ['jivo_chat_id'],
-                array_keys(array_diff_key($chatData, ['jivo_chat_id' => true, 'created_at' => true])),
-            );
+            return $chatModel;
         });
+
+        broadcast(new JivoChatListUpdated($chatModel->id));
+    }
+
+    /**
+     * Обрабатывает событие недоступности агента.
+     *
+     * @param  array  $payload  Данные события.
+     */
+    protected function handleAgentUnavailable(array $payload): void
+    {
+        // Логика обработки события AGENT_UNAVAILABLE
+        Log::channel('jivo')->info('Agent unavailable event received', ['payload' => $payload]);
+    }
+
+    /**
+     * Обрабатывает событие закрытия чата.
+     *
+     * @param  array  $payload  Данные события.
+     */
+    protected function handleChatClosed(array $payload): void
+    {
+        // Логика обработки события CHAT_CLOSED
+        $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
+        $chat?->update(['status' => 'closed', 'closed_at' => Carbon::now()]);
+        broadcast(new JivoChatListUpdated($chat->id ?? null));
+        Log::channel('jivo')->info('Chat closed event received', ['payload' => $payload]);
+    }
+
+    /**
+     * Обрабатывает событие оценки клиента.
+     *
+     * @param  array  $payload  Данные события.
+     */
+    protected function handleClientRated(array $payload): void
+    {
+        // Логика обработки события CLIENT_RATED
+        Log::channel('jivo')->info('Client rated event received', ['payload' => $payload]);
+    }
+
+    /**
+     * Обрабатывает событие, когда клиент печатает сообщение.
+     *
+     * @param  array  $payload  Данные события.
+     */
+    protected function handleClientTyping(array $payload): void
+    {
+        // Логика обработки события CLIENT_TYPING
+        Log::channel('jivo')->info('Client typing event received', ['payload' => $payload]);
+    }
+
+    /**
+     * Обрабатывает событие незавершённого сообщения клиента.
+     *
+     * @param  array  $payload  Данные события.
+     */
+    protected function handleClientUnfinishedMessage(array $payload): void
+    {
+        // Логика обработки события CLIENT_UNFINISHED_MESSAGE
+        Log::channel('jivo')->info('Client unfinished message event received', ['payload' => $payload]);
+    }
+
+    /**
+     * Обрабатывает событие статуса клиента.
+     *
+     * @param  array  $payload  Данные события.
+     */
+    protected function handleClientStatusMessage(array $payload): void
+    {
+        // Логика обработки события CLIENT_STATUS_MESSAGE
+        Log::channel('jivo')->info('Client status message event received', ['payload' => $payload]);
+    }
+
+    /**
+     * Создаёт или обновляет клиента Jivo.
+     *
+     * @param  array  $sender  Данные отправителя.
+     * @return JivoClient Сохранённый клиент.
+     */
+    private function upsertClient(array $sender): JivoClient
+    {
+        $clientData = [
+            'jivo_client_id' => (string) $sender['id'],
+            'name' => $sender['name'] ?? null,
+            'description' => $sender['description'] ?? null,
+            'has_contacts' => (bool) ($sender['has_contacts'] ?? false),
+            'meta' => $this->encodeMeta([
+                'user_token' => $sender['user_token'] ?? null,
+                'custom_data' => $sender['custom_data'] ?? null,
+            ]),
+        ];
+
+        JivoClient::query()->upsert([$clientData], ['jivo_client_id']);
+
+        return JivoClient::query()
+            ->where('jivo_client_id', $clientData['jivo_client_id'])
+            ->firstOrFail();
+    }
+
+    /**
+     * Создаёт или обновляет чат Jivo.
+     *
+     * @param  array  $payload  Полный payload события.
+     * @param  array  $sender  Данные отправителя.
+     * @param  array  $channel  Данные канала.
+     * @param  JivoClient  $client  Клиент, связанный с чатом.
+     * @return JivoChat Сохранённый чат.
+     */
+    private function upsertChat(
+        array $payload,
+        array $sender,
+        array $channel,
+        JivoClient $client
+    ): JivoChat {
+
+        $chatData = [
+            'jivo_chat_id' => (string) $payload['chat_id'],
+            'jivo_client_id' => $client->jivo_client_id,
+            'client_id' => $client->id,
+            'channel_id' => $channel['id'] ?? null,
+            'channel_type' => $channel['type'] ?? null,
+            'url' => $sender['url'] ?? null,
+            'status' => 'accepted',
+            'accepted_at' => Carbon::now(),
+            'meta' => $this->encodeMeta([]),
+        ];
+
+        JivoChat::query()->upsert([$chatData], ['jivo_chat_id']);
+
+        return JivoChat::query()
+            ->where('jivo_chat_id', $chatData['jivo_chat_id'])
+            ->firstOrFail();
+    }
+
+    /**
+     * Формирует данные сообщения для сохранения.
+     *
+     * @param  JivoChat  $chat  Чат, которому принадлежит сообщение.
+     * @param  JivoClient  $client  Клиент, отправивший сообщение.
+     * @param  array  $message  Данные сообщения из webhook.
+     * @return array<string, mixed> Данные для создания записи сообщения.
+     */
+    private function buildMessageData(JivoChat $chat, JivoClient $client, array $message): array
+    {
+        return [
+            'chat_id' => $chat->id,
+            'jivo_chat_id' => $chat->jivo_chat_id,
+            'text' => $message['text'] ?? null,
+            'direction' => 'incoming',
+            'delivered' => true,
+            'sender_id' => $client->jivo_client_id,
+            'sender_name' => $client->name,
+            'timestamp' => $message['timestamp'] ?? now()->timestamp,
+            'meta' => $this->encodeMeta([]),
+        ];
+    }
+
+    /**
+     * Кодирует метаданные в JSON-строку.
+     *
+     * @param  mixed  $data  Данные для сериализации.
+     * @return string JSON-строка метаданных.
+     */
+    private function encodeMeta(mixed $data): string
+    {
+        return json_encode($data, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -117,10 +244,9 @@ class JivoWebhookProcessor
      *
      * @param  array  $payload  Данные события.
      */
-    protected function handleClientUpdated(array $payload): void
+    private function handleClientUpdated(array $payload): void
     {
         $visitor = $payload['visitor'] ?? [];
-        $assignedAgent = $payload['assigned_agent'] ?? [];
         $clientId = $payload['client_id'] ?? $visitor['number'] ?? null;
 
         if (! $clientId) {
@@ -131,69 +257,9 @@ class JivoWebhookProcessor
             ['jivo_client_id' => (string) $clientId],
             [
                 'name' => $visitor['name'] ?? null,
-                'email' => $visitor['email'] ?? null,
-                'phone' => $visitor['phone'] ?? null,
                 'description' => $visitor['description'] ?? null,
-                'chats_count' => $visitor['chats_count'] ?? 0,
-                'assigned_agent_id' => $assignedAgent['id'] ?? null,
-                'assigned_agent_name' => $assignedAgent['name'] ?? null,
-                'assigned_agent_email' => $assignedAgent['email'] ?? null,
+                'has_contacts' => (bool) ($visitor['has_contacts'] ?? false),
             ],
         );
-    }
-
-    /**
-     * Обрабатывает событие обновления чата.
-     *
-     * @param  array  $payload  Данные события.
-     */
-    protected function handleChatUpdated(array $payload): void
-    {
-        $chatId = $payload['chat_id'] ?? null;
-
-        if (! $chatId) {
-            return;
-        }
-
-        $chat = JivoChat::where('jivo_chat_id', $chatId)->first();
-
-        if (! $chat) {
-            return;
-        }
-
-        $visitor = $payload['visitor'] ?? [];
-
-        if ($chat->client) {
-            $chat->client->update([
-                'name' => $visitor['name'] ?? $chat->client->name,
-                'email' => $visitor['email'] ?? $chat->client->email,
-                'phone' => $visitor['phone'] ?? $chat->client->phone,
-            ]);
-        }
-    }
-
-    /**
-     * Обрабатывает событие завершения чата.
-     *
-     * @param  array  $payload  Данные события.
-     */
-    protected function handleChatFinished(array $payload): void
-    {
-        $chatId = $payload['chat_id'] ?? null;
-
-        if (! $chatId) {
-            return;
-        }
-
-        $chat = JivoChat::where('jivo_chat_id', $chatId)->first();
-
-        if (! $chat) {
-            return;
-        }
-
-        $chat->update([
-            'status' => 'finished',
-            'finished_at' => Carbon::createFromTimestamp($payload['event_timestamp'] ?? now()->timestamp),
-        ]);
     }
 }

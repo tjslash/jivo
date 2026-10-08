@@ -8,7 +8,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 class LoginResponse implements LoginResponseContract
 {
-
     public function toResponse($request): Response
     {
         return new JsonResponse(['two_factor' => false], 200);

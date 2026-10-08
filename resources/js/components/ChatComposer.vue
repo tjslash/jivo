@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 
 interface Chat {
     id: number;
+    jivo_chat_id: number;
     client: {
         name: string | null;
     } | null;
@@ -25,7 +26,7 @@ function handleChatSelected(event: Event): void {
 
     const header = document.querySelector<HTMLAnchorElement>('#chat-header a');
     if (header) {
-        header.textContent = chat.client?.name || `Чат #${chat.id}`;
+        header.textContent = chat.client?.name || `Чат #${chat.jivo_chat_id}`;
     }
 }
 

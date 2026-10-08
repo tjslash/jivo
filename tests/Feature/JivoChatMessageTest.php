@@ -1,16 +1,20 @@
 <?php
 
+use App\Events\JivoChatListUpdated;
 use App\Events\JivoChatMessageReceived;
+use App\Events\JivoMessageCreated;
 use App\Events\JivoMessageSendRequested;
+use App\Listeners\ProcessJivoChatMessage;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use App\Services\Jivo\JivoChatProcessor;
+use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Response;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
-use Mockery;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -60,6 +64,64 @@ it('rejects a Jivo chat message without a sender identifier', function () {
     Event::assertNotDispatched(JivoChatMessageReceived::class);
 });
 
+it('queues one processor for a received Jivo chat message', function () {
+    Queue::fake([CallQueuedListener::class]);
+
+    $response = $this->postJson('/api/v1/jivo/chat/public-channel', [
+        'sender' => [
+            'id' => 'client-42',
+        ],
+        'message' => [
+            'text' => 'Входящее сообщение',
+        ],
+    ]);
+
+    $response->assertOk();
+
+    $queuedListeners = Queue::pushed(
+        CallQueuedListener::class,
+        fn (CallQueuedListener $job): bool => $job->class === ProcessJivoChatMessage::class,
+    );
+
+    expect($queuedListeners)->toHaveCount(1);
+});
+
+it('stores an incoming Chat API message with external IDs and local foreign keys', function () {
+    Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
+
+    app(JivoChatProcessor::class)->handle([
+        'chat_id' => '90210',
+        'sender' => [
+            'id' => 'client-90210',
+            'name' => 'Клиент',
+            'url' => 'https://example.com/',
+        ],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Сообщение из Chat API',
+            'timestamp' => 1665415879,
+        ],
+    ], 'public-channel');
+
+    $client = JivoClient::query()->where('jivo_client_id', 'client-90210')->firstOrFail();
+    $chat = JivoChat::query()->where('jivo_chat_id', 90210)->firstOrFail();
+    $message = $chat->messages()->firstOrFail();
+
+    expect($chat->client_id)->toBe($client->id)
+        ->and($chat->jivo_client_id)->toBe('client-90210')
+        ->and($message->chat_id)->toBe($chat->id)
+        ->and((string) $message->jivo_chat_id)->toBe('90210');
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->broadcastOn()[0]->name === 'jivo-chat.'.$chat->id,
+    );
+    Event::assertDispatched(
+        JivoChatListUpdated::class,
+        fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id,
+    );
+});
+
 it('returns ok and dispatches an event for an outgoing Jivo message', function () {
     Event::fake();
 
@@ -69,7 +131,8 @@ it('returns ok and dispatches an event for an outgoing Jivo message', function (
 
     $chat = JivoChat::create([
         'jivo_chat_id' => 42,
-        'jivo_client_id' => $client->id,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
         'status' => 'active',
         'meta' => [
             'public_id' => 'public-channel',
@@ -92,11 +155,9 @@ it('returns ok and dispatches an event for an outgoing Jivo message', function (
     Event::assertDispatched(
         JivoMessageSendRequested::class,
         fn (JivoMessageSendRequested $event): bool => $event->chat->is($chat)
-            && $event->text === 'Здравствуйте'
-            && $event->agent === [
-                'id' => 'agent-1',
-                'name' => 'Оператор',
-            ],
+            && $event->message->text === 'Здравствуйте'
+            && $event->message->chat_id === $chat->id
+            && $event->message->jivo_chat_id === $chat->jivo_chat_id,
     );
 });
 
@@ -105,6 +166,7 @@ it('creates one outgoing message before dispatching the send event', function ()
 
     $chat = JivoChat::create([
         'jivo_chat_id' => 48,
+        'jivo_client_id' => 'client-48',
         'status' => 'active',
     ]);
 
@@ -115,68 +177,125 @@ it('creates one outgoing message before dispatching the send event', function ()
     $response->assertOk()
         ->assertJsonPath('message_id', fn (int $id): bool => $id > 0);
 
-    expect(JivoMessage::where('jivo_chat_id', $chat->id)->count())->toBe(1);
+    expect(JivoMessage::where('chat_id', $chat->id)->count())->toBe(1)
+        ->and((string) JivoMessage::query()->firstOrFail()->jivo_chat_id)->toBe('48');
 
     Event::assertDispatched(
         JivoMessageSendRequested::class,
-        fn (JivoMessageSendRequested $event): bool => $event->message !== null
-            && $event->message->text === 'Одно сообщение',
+        fn (JivoMessageSendRequested $event): bool => $event->message->text === 'Одно сообщение'
+            && $event->message->chat_id === $chat->id
+            && $event->message->jivo_chat_id === $chat->jivo_chat_id,
     );
 });
 
+it('sends one outgoing message to Jivo for one send request', function () {
+    config(['queue.default' => 'sync']);
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 200),
+    ]);
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-49',
+    ]);
+
+    $chat = JivoChat::forceCreate([
+        'jivo_chat_id' => 49,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'url' => 'https://example.com/',
+        'status' => 'active',
+    ]);
+
+    $response = $this->postJson("/api/v1/jivo/chat/{$chat->id}/send", [
+        'text' => 'Одно исходящее сообщение',
+    ]);
+
+    $response->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    $this->assertDatabaseCount('jivo_messages', 1);
+    $message = JivoMessage::query()->firstOrFail();
+
+    expect($message->chat_id)->toBe($chat->id)
+        ->and($message->jivo_chat_id)->toBe($chat->jivo_chat_id);
+
+    Http::assertSent(
+        fn (HttpRequest $request): bool => $request->data()['client_id'] === 'client-49'
+            && $request->data()['chat_id'] === '49',
+    );
+    Http::assertSentCount(1);
+});
+
 it('saves an outgoing message as undelivered when Jivo rejects it', function () {
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-45',
+    ]);
     $chat = JivoChat::create([
         'jivo_chat_id' => 45,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
 
-    Http::shouldReceive('post')
-        ->once()
-        ->withArgs(function (string $url, array $payload): bool {
-            return $url === 'https://joint.jivosite.com//public-channel'
-                && $payload['message']['text'] === 'Не доставлено';
-        })
-        ->andReturn(
-            Mockery::mock(Response::class)
-                ->shouldReceive('successful')
-                ->once()
-                ->andReturnFalse()
-                ->getMock(),
-        );
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 422),
+    ]);
 
-    app(JivoChatProcessor::class)->send($chat, 'Не доставлено');
+    $message = $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
+        'text' => 'Не доставлено',
+        'direction' => 'outgoing',
+        'timestamp' => now()->timestamp,
+    ]);
 
-    $message = JivoMessage::query()->firstOrFail();
+    app(JivoChatProcessor::class)->send($chat, $message);
+
+    $message->refresh();
 
     expect($message->text)->toBe('Не доставлено')
         ->and($message->delivered)->toBeFalse();
+
+    Http::assertSentCount(1);
 });
 
 it('marks an outgoing message as delivered after successful Jivo response', function () {
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-46',
+    ]);
     $chat = JivoChat::create([
         'jivo_chat_id' => 46,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
 
-    Http::shouldReceive('post')
-        ->once()
-        ->withArgs(function (string $url, array $payload): bool {
-            return $url === 'https://joint.jivosite.com//public-channel'
-                && $payload['message']['text'] === 'Доставлено';
-        })
-        ->andReturn(
-            Mockery::mock(Response::class)
-                ->shouldReceive('successful')
-                ->once()
-                ->andReturnTrue()
-                ->getMock(),
-        );
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 200),
+    ]);
 
-    app(JivoChatProcessor::class)->send($chat, 'Доставлено');
+    $message = $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
+        'text' => 'Доставлено',
+        'direction' => 'outgoing',
+        'timestamp' => now()->timestamp,
+    ]);
 
-    expect(JivoMessage::query()->firstOrFail()->delivered)->toBeTrue();
+    app(JivoChatProcessor::class)->send($chat, $message);
+
+    expect($message->fresh()->delivered)->toBeTrue();
+
+    Http::assertSentCount(1);
 });
 
 it('dispatches a retry for an undelivered outgoing message', function () {
@@ -184,10 +303,11 @@ it('dispatches a retry for an undelivered outgoing message', function () {
 
     $chat = JivoChat::create([
         'jivo_chat_id' => 47,
+        'jivo_client_id' => 'client-47',
         'status' => 'active',
     ]);
-    $message = JivoMessage::create([
-        'jivo_chat_id' => $chat->id,
+    $message = $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
         'jivo_message_id' => 'message-retry',
         'text' => 'Повторить',
         'direction' => 'outgoing',
@@ -202,7 +322,8 @@ it('dispatches a retry for an undelivered outgoing message', function () {
     Event::assertDispatched(
         JivoMessageSendRequested::class,
         fn (JivoMessageSendRequested $event): bool => $event->message?->is($message)
-            && $event->text === 'Повторить',
+            && $event->message->chat_id === $chat->id
+            && $event->message->jivo_chat_id === $chat->jivo_chat_id,
     );
 });
 
@@ -211,6 +332,7 @@ it('validates and dispatches an API message using the request payload', function
 
     $chat = JivoChat::create([
         'jivo_chat_id' => 43,
+        'jivo_client_id' => 'client-43',
         'status' => 'active',
         'meta' => ['public_id' => 'public-channel'],
     ]);
@@ -225,8 +347,9 @@ it('validates and dispatches an API message using the request payload', function
     Event::assertDispatched(
         JivoMessageSendRequested::class,
         fn (JivoMessageSendRequested $event): bool => $event->chat->is($chat)
-            && $event->text === 'Сообщение из чата'
-            && $event->agent === [],
+            && $event->message->text === 'Сообщение из чата'
+            && $event->message->chat_id === $chat->id
+            && $event->message->jivo_chat_id === $chat->jivo_chat_id,
     );
 });
 
@@ -235,6 +358,7 @@ it('rejects an empty API chat message', function () {
 
     $chat = JivoChat::create([
         'jivo_chat_id' => 44,
+        'jivo_client_id' => 'client-44',
         'status' => 'active',
     ]);
 
@@ -249,7 +373,7 @@ it('returns the chat list with client data', function () {
     $onlineClient = JivoClient::create([
         'jivo_client_id' => 'client-online',
         'name' => 'Иван Петров',
-        'email' => 'ivan@example.com',
+        'description' => 'Онлайн-клиент',
     ]);
     $offlineClient = JivoClient::create([
         'jivo_client_id' => 'client-offline',
@@ -258,13 +382,15 @@ it('returns the chat list with client data', function () {
 
     $offlineChat = JivoChat::create([
         'jivo_chat_id' => 100,
-        'jivo_client_id' => $offlineClient->id,
+        'jivo_client_id' => $offlineClient->jivo_client_id,
+        'client_id' => $offlineClient->id,
         'status' => 'finished',
         'updated_at' => now()->subMinute(),
     ]);
     $onlineChat = JivoChat::create([
         'jivo_chat_id' => 101,
-        'jivo_client_id' => $onlineClient->id,
+        'jivo_client_id' => $onlineClient->jivo_client_id,
+        'client_id' => $onlineClient->id,
         'status' => 'active',
         'updated_at' => now(),
     ]);
@@ -278,7 +404,8 @@ it('returns the chat list with client data', function () {
             'status' => 'active',
             'client' => [
                 'name' => 'Иван Петров',
-                'email' => 'ivan@example.com',
+                'description' => 'Онлайн-клиент',
+                'has_contacts' => false,
             ],
         ])
         ->assertJsonFragment([
@@ -286,7 +413,8 @@ it('returns the chat list with client data', function () {
             'status' => 'finished',
             'client' => [
                 'name' => 'Анна Смирнова',
-                'email' => null,
+                'description' => null,
+                'has_contacts' => false,
             ],
         ]);
 });
@@ -294,18 +422,19 @@ it('returns the chat list with client data', function () {
 it('returns messages for a selected chat in chronological order', function () {
     $chat = JivoChat::create([
         'jivo_chat_id' => 102,
+        'jivo_client_id' => 'client-102',
         'status' => 'active',
     ]);
 
-    $latestMessage = JivoMessage::create([
-        'jivo_chat_id' => $chat->id,
+    $latestMessage = $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
         'jivo_message_id' => 'message-latest',
         'text' => 'Второе сообщение',
         'direction' => 'outgoing',
         'timestamp' => 200,
     ]);
-    $firstMessage = JivoMessage::create([
-        'jivo_chat_id' => $chat->id,
+    $firstMessage = $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
         'jivo_message_id' => 'message-first',
         'text' => 'Первое сообщение',
         'direction' => 'incoming',

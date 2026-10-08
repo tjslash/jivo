@@ -15,8 +15,7 @@ class JivoWebhookReceived
      */
     public function __construct(
         public array $payload
-    )
-    {
+    ) {
         //
     }
 }

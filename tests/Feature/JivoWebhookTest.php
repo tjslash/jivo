@@ -1,5 +1,7 @@
 <?php
 
+use App\Events\JivoChatListUpdated;
+use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -63,19 +65,19 @@ it('returns ok for a Jivo webhook and dispatches the processing event', function
     );
 });
 
-it('does not duplicate a chat when the accepted webhook is delivered repeatedly', function () {
+it('does not duplicate a chat when a Jivo message webhook is delivered repeatedly', function () {
     $payload = [
-        'event_name' => 'chat_accepted',
+        'event' => 'CLIENT_MESSAGE',
         'chat_id' => 22115,
-        'event_timestamp' => now()->timestamp,
-        'visitor' => [
-            'number' => 'client-22115',
+        'sender' => [
+            'id' => 'client-22115',
             'name' => 'Иван Иванов',
         ],
-        'session' => [],
-        'page' => [],
-        'agent' => [],
-        'assigned_agent' => [],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Сообщение',
+            'timestamp' => now()->timestamp,
+        ],
     ];
 
     $processor = app(JivoWebhookProcessor::class);
@@ -87,27 +89,123 @@ it('does not duplicate a chat when the accepted webhook is delivered repeatedly'
         ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
 });
 
-it('saves a chat when the accepted webhook contains a long page URL', function () {
+it('stores one message when Jivo delivers one message webhook', function () {
+    config(['queue.default' => 'sync']);
+    Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
+
+    $response = $this->postJson('/api/v1/jivo/webhook', [
+        'event' => 'CLIENT_MESSAGE',
+        'chat_id' => '2037',
+        'sender' => [
+            'id' => 1233,
+            'name' => 'John Smith',
+            'url' => 'https://example.com/',
+            'has_contacts' => true,
+        ],
+        'channel' => [
+            'id' => '12345678',
+            'type' => 'widget',
+        ],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Вы можете мне помочь?',
+            'timestamp' => 1665415879,
+        ],
+    ]);
+
+    $response->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    $this->assertDatabaseCount('jivo_messages', 1);
+
+    $chat = JivoChat::query()->where('jivo_chat_id', 2037)->firstOrFail();
+    $client = JivoClient::query()->where('jivo_client_id', '1233')->firstOrFail();
+    $message = $chat->messages()->firstOrFail();
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->text === 'Вы можете мне помочь?'
+            && (string) $event->message->jivo_chat_id === '2037'
+            && $event->message->chat_id === $chat->id
+            && $event->broadcastOn()[0]->name === 'jivo-chat.'.$chat->id,
+    );
+    Event::assertDispatched(
+        JivoChatListUpdated::class,
+        fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id
+            && $event->broadcastOn()[0]->name === 'jivo-chats'
+            && $event->broadcastWith() === ['chat_id' => $chat->id],
+    );
+
+    expect((string) $chat->jivo_client_id)->toBe('1233')
+        ->and($chat->client_id)->toBe($client->id)
+        ->and($message->jivo_chat_id)->toBe($chat->jivo_chat_id)
+        ->and($message->chat_id)->toBe($chat->id)
+        ->and($chat->client->is($client))->toBeTrue();
+});
+
+it('allows one Jivo client to have multiple chats', function () {
+    $processor = app(JivoWebhookProcessor::class);
+
+    foreach ([22127, 22126] as $jivoChatId) {
+        $processor->handle([
+            'event' => 'CLIENT_MESSAGE',
+            'chat_id' => $jivoChatId,
+            'sender' => [
+                'id' => 'shared-client',
+                'name' => 'Клиент',
+            ],
+            'message' => [
+                'type' => 'TEXT',
+                'text' => 'Сообщение',
+                'timestamp' => now()->timestamp,
+            ],
+        ]);
+    }
+
+    $client = JivoClient::query()->where('jivo_client_id', 'shared-client')->firstOrFail();
+
+    expect($client->chats()->count())->toBe(2)
+        ->and($client->chats()->pluck('jivo_client_id')->unique()->all())->toBe(['shared-client']);
+});
+
+it('does not persist a webhook message without a valid Jivo chat ID', function () {
+    app(JivoWebhookProcessor::class)->handle([
+        'event' => 'CLIENT_MESSAGE',
+        'chat_id' => 'invalid-chat-id',
+        'sender' => ['id' => 'client-invalid-chat'],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Сообщение без корректного чата',
+            'timestamp' => now()->timestamp,
+        ],
+    ]);
+
+    $this->assertDatabaseCount('jivo_clients', 0);
+    $this->assertDatabaseCount('jivo_chats', 0);
+    $this->assertDatabaseCount('jivo_messages', 0);
+});
+
+it('saves a chat when the message webhook contains a long page URL', function () {
     $pageUrl = 'https://example.com/catalog/product?'.http_build_query([
         'utm_term' => Str::random(280),
         'yclid' => Str::random(180),
     ]);
     $payload = [
-        'event_name' => 'chat_accepted',
+        'event' => 'CLIENT_MESSAGE',
         'chat_id' => 22128,
-        'event_timestamp' => now()->timestamp,
-        'visitor' => ['number' => 'client-22128'],
-        'session' => [],
-        'page' => [
+        'sender' => [
+            'id' => 'client-22128',
             'url' => $pageUrl,
-            'title' => 'Страница товара',
         ],
-        'agent' => [],
-        'assigned_agent' => [],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Сообщение',
+            'timestamp' => now()->timestamp,
+        ],
     ];
 
     app(JivoWebhookProcessor::class)->handle($payload);
 
-    expect(JivoChat::query()->where('jivo_chat_id', 22128)->value('page_url'))
+    expect(JivoChat::query()->where('jivo_chat_id', 22128)->value('url'))
         ->toBe($pageUrl);
 });

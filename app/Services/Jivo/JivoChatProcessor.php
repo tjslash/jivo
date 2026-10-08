@@ -2,16 +2,18 @@
 
 namespace App\Services\Jivo;
 
+use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Models\JivoChat;
+use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
- * Выполняет бизнес-обработку входящих сообщений Chat API Jivo.
+ * Выполняет бизнес-обработку сообщений Chat API Jivo.
  */
 class JivoChatProcessor
 {
@@ -23,105 +25,164 @@ class JivoChatProcessor
      */
     public function handle(array $payload, string $publicId): void
     {
-        $senderId = $payload['sender']['id'];
+        $sender = $payload['sender'] ?? [];
+        $senderId = $sender['id'] ?? null;
+        $jivoChatId = $payload['chat_id'] ?? null;
         $messageText = $payload['message']['text'] ?? null;
 
-        $chat = JivoChat::firstOrCreate(
-            ['jivo_client_id' => $senderId],
+        $client = JivoClient::updateOrCreate(
+            ['jivo_client_id' => (string) $senderId],
             [
+                'name' => $sender['name'] ?? null,
+                'has_contacts' => (bool) ($sender['has_contacts'] ?? false),
+            ],
+        );
+
+        $chat = JivoChat::firstOrCreate(
+            ['jivo_chat_id' => (string) $jivoChatId],
+            [
+                'jivo_client_id' => $client->jivo_client_id,
+                'client_id' => $client->id,
+                'url' => $sender['url'] ?? null,
                 'status' => 'active',
                 'accepted_at' => now(),
                 'meta' => ['public_id' => $publicId],
-            ]
+            ],
         );
 
-        if (! $messageText) {
+        if (! is_string($messageText) || $messageText === '') {
             return;
         }
 
-        $message = JivoMessage::create([
-            'jivo_chat_id' => $chat->id,
-            'jivo_message_id' => $payload['message']['id'] ?? Str::uuid()->toString(),
+        $message = $chat->messages()->create([
+            'jivo_chat_id' => $chat->jivo_chat_id,
+            'type' => $payload['message']['type'] ?? 'TEXT',
             'text' => $messageText,
             'direction' => 'incoming',
-            'delivered' => true,
-            'timestamp' => $payload['message']['date'] ?? now()->timestamp,
-            'meta' => $payload['sender'] ?? [],
+            'timestamp' => $payload['message']['timestamp'] ?? now()->timestamp,
+            'sender_id' => (string) $senderId,
+            'sender_name' => $sender['name'] ?? null,
+            'meta' => [],
         ]);
 
-        broadcast(new JivoMessageCreated($message));
+        $chat->touch();
+
+        broadcast(new JivoMessageCreated($message->fresh()));
+        broadcast(new JivoChatListUpdated($chat->id));
+    }
+
+    /**
+     * Событие с информацией об агенте, 
+     * которую требуется отобразить в виджете (имя, позиция, аватарка).
+     * @param  JivoChat  $chat  Чат, для которого требуется отправить информацию об агенте.
+     */
+    public function sendAgentInfo(JivoChat $chat): void
+    {
+        $client = $chat->client;
+
+        if ($client === null) {
+            throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
+        }
+
+        $payload = [
+            'id' => uuid_create(),
+            'client_id' => (string) $client->jivo_client_id,
+            'chat_id' => (string) $chat->jivo_chat_id,
+            'agents_online' => true,
+            'agent' => [
+                'display_name' => 'Артем',
+                'title' => 'Менеджер по продажам',
+                'avatar_url' => 'https://static.goodgame.ru/files/logotypes/cp_10052_mMWa_cup.jpg'
+            ],
+            'event' => 'AGENT_INFO',
+        ];
+
+        Log::channel('jivo')->info('Jivo Webhook Sending', [
+            'event' => $payload['event'],
+            'payload' => $payload,
+        ]);
+
+        if (app()->environment('production')) {
+            try {
+                $provider_id = config('services.jivo.provider_id');
+                $bot_token = config('services.jivo.bot_token');
+                $response = Http::post(
+                    "https://bot.jivosite.com/webhooks/{$provider_id}/{$bot_token}",
+                    $payload,
+                );
+
+            } catch (ConnectionException $exception) {
+                Log::channel('jivo')->error('Jivo message delivery failed', [
+                    'exception' => $exception->getMessage(),
+                ]);
+
+
+                return;
+            }
+        }
     }
 
     /**
      * Отправляет исходящее сообщение через Chat API Jivo.
      *
      * @param  JivoChat  $chat  Чат, в который отправляется сообщение.
-     * @param  string  $text  Текст сообщения.
-     * @param  array<string, mixed>  $agent  Данные оператора-отправителя.
      * @param  JivoMessage|null  $message  Существующее сообщение для повторной отправки.
      */
     public function send(
         JivoChat $chat,
-        string $text,
-        array $agent = [],
-        ?JivoMessage $message = null,
+        JivoMessage $message,
     ): void {
-        $publicId = $chat->meta['public_id'] ?? config('services.jivo.public_id');
-        $randomString = config('services.jivo.random_string');
-        $messageId = $message?->jivo_message_id ?? Str::uuid()->toString();
-        $timestamp = now()->timestamp;
-
-        $payload = [
-            'sender' => [
-                'id' => $agent['id'] ?? 'agent_1',
-                'name' => $agent['name'] ?? 'Operator',
-                'photo' => $agent['photo'] ?? null,
-            ],
-            'recipient' => [
-                'id' => $chat->jivo_client_id,
-            ],
-            'message' => [
-                'type' => 'text',
-                'id' => $messageId,
-                'text' => $text,
-                'date' => $timestamp,
-            ],
-        ];
-
-        $message ??= JivoMessage::firstOrCreate(
-            ['jivo_message_id' => $messageId],
-            [
-                'jivo_chat_id' => $chat->id,
-                'text' => $text,
-                'direction' => 'outgoing',
-                'delivered' => false,
-                'timestamp' => $timestamp,
-                'meta' => ['agent' => $agent],
-            ],
-        );
-
-        try {
-            $response = Http::post(
-                "https://wh.jivosite.com/{$randomString}/{$publicId}",
-                $payload,
-            );
-        } catch (ConnectionException $exception) {
-            Log::channel('jivo')->error('Jivo message delivery failed', [
-                'message_id' => $message->id,
-                'exception' => $exception->getMessage(),
-            ]);
-
-            $message->update(['delivered' => false]);
-            broadcast(new JivoMessageCreated($message->fresh()));
-
-            return;
+        if ((string) $message->chat_id !== (string) $chat->id) {
+            throw new RuntimeException('Сообщение не принадлежит указанному чату.');
         }
 
-        $message->update([
-            'delivered' => $response->successful(),
-            'timestamp' => $timestamp,
-            'meta' => ['agent' => $agent],
+        $client = $chat->client;
+
+        if ($client === null) {
+            throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
+        }
+
+        $payload = [
+            'id' => (string) $message->id,
+            'client_id' => (string) $client->jivo_client_id,
+            'chat_id' => (string) $chat->jivo_chat_id,
+            'message' => [
+                'type' => 'TEXT',
+                'text' => $message->text,
+                'timestamp' => $message->timestamp,
+            ],
+            'event' => 'BOT_MESSAGE',
+        ];
+
+        Log::channel('jivo')->info('Jivo Webhook Sending', [
+            'event' => $payload['event'],
+            'payload' => $payload,
         ]);
+
+        if (app()->environment('production')) {
+            try {
+                $provider_id = config('services.jivo.provider_id');
+                $bot_token = config('services.jivo.bot_token');
+                $response = Http::post(
+                    "https://bot.jivosite.com/webhooks/{$provider_id}/{$bot_token}",
+                    $payload,
+                );
+
+                $message->update(['delivered' => $response->successful()]);
+            } catch (ConnectionException $exception) {
+                Log::channel('jivo')->error('Jivo message delivery failed', [
+                    'message_id' => $message->id,
+                    'exception' => $exception->getMessage(),
+                ]);
+
+                $message->update(['delivered' => false]);
+                broadcast(new JivoMessageCreated($message->fresh()));
+
+                return;
+            }
+        } else {
+            $message->update(['delivered' => true]);
+        }
 
         broadcast(new JivoMessageCreated($message->fresh()));
     }

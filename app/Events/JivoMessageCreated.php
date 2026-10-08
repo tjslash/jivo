@@ -30,7 +30,7 @@ class JivoMessageCreated implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new Channel('jivo-chat.'.$this->message->jivo_chat_id),
+            new Channel('jivo-chat.'.$this->message->chat_id),
         ];
     }
 
@@ -51,10 +51,16 @@ class JivoMessageCreated implements ShouldBroadcastNow
     {
         return [
             'id' => $this->message->id,
-            'jivo_message_id' => $this->message->jivo_message_id,
             'type' => $this->message->type,
             'text' => $this->message->text,
-            'attachment_url' => $this->message->attachment_url,
+            'button_id' => $this->message->button_id,
+            'file' => $this->message->file,
+            'fileName' => $this->message->fileName,
+            'file_size' => $this->message->file_size,
+            'mime_type' => $this->message->mime_type,
+            'thumb' => $this->message->thumb,
+            'latitude' => $this->message->latitude,
+            'longitude' => $this->message->longitude,
             'direction' => $this->message->direction,
             'delivered' => $this->message->delivered,
             'sender_name' => $this->message->sender_name,

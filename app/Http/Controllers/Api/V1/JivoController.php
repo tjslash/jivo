@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,10 +27,10 @@ class JivoController extends Controller
     public function handle(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $eventName = $payload['event_name'] ?? null;
+        $event = $payload['event'] ?? null;
 
         Log::channel('jivo')->info('Jivo Webhook Received', [
-            'event_name' => $eventName,
+            'event' => $event,
             'payload' => $payload,
         ]);
 
@@ -39,7 +38,7 @@ class JivoController extends Controller
 
         return response()->json([
             'result' => 'ok',
-        ]);
+        ], 200);
     }
 
     /**
@@ -81,23 +80,19 @@ class JivoController extends Controller
     {
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:5000'],
-            'agent' => ['sometimes', 'array'],
         ]);
 
-        $message = JivoMessage::create([
-            'jivo_chat_id' => $chat->id,
-            'jivo_message_id' => Str::uuid()->toString(),
+        $message = $chat->messages()->create([
+            'jivo_chat_id' => $chat->jivo_chat_id,
+            'type' => 'TEXT',
             'text' => $validated['text'],
             'direction' => 'outgoing',
-            'delivered' => false,
             'timestamp' => now()->timestamp,
-            'meta' => ['agent' => $validated['agent'] ?? []],
+            'meta' => [],
         ]);
 
         event(new JivoMessageSendRequested(
             $chat,
-            $validated['text'],
-            $validated['agent'] ?? [],
             $message,
         ));
 
@@ -114,13 +109,15 @@ class JivoController extends Controller
      */
     public function retryMessage(JivoMessage $message): JsonResponse
     {
-        abort_if($message->delivered || $message->direction !== 'outgoing', 422, 'Сообщение уже доставлено или не является исходящим.');
+        abort_if(
+            $message->delivered || $message->direction !== 'outgoing',
+            422,
+            'Сообщение уже доставлено или не является исходящим.'
+        );
 
         event(new JivoMessageSendRequested(
             $message->chat,
-            $message->text ?? '',
-            $message->meta['agent'] ?? [],
-            $message,
+            $message
         ));
 
         return response()->json([

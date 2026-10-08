@@ -24,11 +24,18 @@ class JivoMessage extends Model
      * @var array<int, string>
      */
     protected $fillable = [
+        'chat_id',
         'jivo_chat_id',
-        'jivo_message_id',
         'type',
         'text',
-        'attachment_url',
+        'button_id',
+        'file',
+        'fileName',
+        'file_size',
+        'mime_type',
+        'thumb',
+        'latitude',
+        'longitude',
         'direction',
         'delivered',
         'sender_id',
@@ -57,7 +64,7 @@ class JivoMessage extends Model
      */
     public function chat(): BelongsTo
     {
-        return $this->belongsTo(JivoChat::class, 'jivo_chat_id');
+        return $this->belongsTo(JivoChat::class, 'chat_id');
     }
 
     /**
