@@ -35,7 +35,7 @@ export default defineConfig({
         host: '0.0.0.0',
         cors: true,
         hmr: {
-            host: 'jivo.itblag.local',
+            host: '127.0.0.1',
         },
         watch: {
             ignored: [
