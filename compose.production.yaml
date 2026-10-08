@@ -1,0 +1,154 @@
+name: jivo-production
+
+x-app-environment: &app-environment
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_PORT: 3306
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    REVERB_HOST: reverb
+    REVERB_PORT: 8080
+    REVERB_SCHEME: http
+
+services:
+    app:
+        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        restart: unless-stopped
+        env_file:
+            - .env
+        environment: *app-environment
+        volumes:
+            - app-storage:/var/www/html/storage
+        healthcheck:
+            test: ["CMD-SHELL", "php -r '$$socket = @fsockopen(\"127.0.0.1\", 9000); exit($$socket ? 0 : 1);'"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 20s
+        init: true
+        depends_on:
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    web:
+        image: nginx:1.28-alpine
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:${APP_PORT:-8080}:80"
+        volumes:
+            - public-assets:/var/www/html/public:ro
+            - app-storage:/var/www/html/storage:ro
+            - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+        healthcheck:
+            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 20s
+        init: true
+        depends_on:
+            app:
+                condition: service_healthy
+            assets:
+                condition: service_completed_successfully
+
+    assets:
+        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        restart: "no"
+        entrypoint: ["/bin/sh", "-c"]
+        command:
+            - find /assets -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + && cp -a /var/www/html/public/. /assets/
+        volumes:
+            - public-assets:/assets
+
+    queue:
+        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        restart: unless-stopped
+        env_file:
+            - .env
+        environment: *app-environment
+        command:
+            - php
+            - artisan
+            - queue:work
+            - --sleep=3
+            - --tries=3
+            - --timeout=85
+            - --no-interaction
+        volumes:
+            - app-storage:/var/www/html/storage
+        depends_on:
+            app:
+                condition: service_healthy
+        init: true
+
+    mysql:
+        image: mysql:8.4
+        restart: unless-stopped
+        environment:
+            MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+            MYSQL_DATABASE: ${DB_DATABASE:?Set DB_DATABASE in .env}
+            MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+            MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+        secrets: 
+            - mysql_root_password
+        volumes:
+            - mysql-data:/var/lib/mysql
+        healthcheck:
+            test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 30s
+
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        environment:
+            REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+        command:
+            - /bin/sh
+            - -c
+            - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 10s
+
+    reverb:
+        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        restart: unless-stopped
+        env_file:
+            - .env
+        environment: *app-environment
+        command:
+            - php
+            - artisan
+            - reverb:start
+            - --host=0.0.0.0
+            - --port=8080
+        ports:
+            - "127.0.0.1:${REVERB_FORWARD_PORT:-8085}:8080"
+        volumes:
+            - app-storage:/var/www/html/storage
+        depends_on:
+            app:
+                condition: service_healthy
+        init: true
+
+volumes:
+    app-storage:
+    public-assets:
+    mysql-data:
+    redis-data:
+
+secrets:
+    mysql_root_password:
+        file: ./mysql-root-password

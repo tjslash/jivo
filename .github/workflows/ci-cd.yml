@@ -12,6 +12,9 @@ on:
           - PRODUCTION
           - DEVELOPMENT
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -57,246 +60,86 @@ jobs:
         run: php artisan test --compact
 
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Установка PHP и Composer на раннере
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
-          php-version: '8.5'
-          extensions: mbstring, intl, gd, mysqli, pdo_mysql, zip, curl, xml, dom, simplexml, bcmath
-          tools: composer:v2
-          coverage: none
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GIT_TOKEN }}
 
-      # Кэш Composer для ускорения
-      - name: Cache Composer dependencies
-        uses: actions/cache@v4
+      - name: Build and publish production image
+        uses: docker/build-push-action@v6
         with:
-          path: vendor
-          key: composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: composer-
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}-${{ inputs.environment }}
+          build-args: |
+            VITE_APP_NAME=${{ vars.APP_NAME }}
+            VITE_REVERB_APP_KEY=${{ vars.REVERB_APP_KEY }}
+            VITE_REVERB_HOST=${{ vars.REVERB_HOST }}
+            VITE_REVERB_PORT=${{ vars.REVERB_PORT }}
+            VITE_REVERB_SCHEME=${{ vars.REVERB_SCHEME }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      # Установка зависимостей и сборка фронтенда на раннере
-      - name: Install dependencies and build assets
-        env:
-          VITE_REVERB_APP_KEY: ${{ vars.REVERB_APP_KEY }}
-          VITE_REVERB_HOST: ${{ vars.REVERB_HOST }}
-          VITE_REVERB_PORT: ${{ vars.REVERB_PORT }}
-          VITE_REVERB_SCHEME: ${{ vars.REVERB_SCHEME }}
-          VITE_APP_NAME: ${{ vars.APP_NAME }}
-        run: |
-          composer install --no-dev --no-interaction --no-progress --optimize-autoloader --prefer-dist
-          if [ -f package.json ]; then
-            npm ci
-            npm run build
-          fi
-
-      # Генерируем временную метку для имени релиза
-      - name: Set release name
-        id: release
-        run: |
-          RELEASE_NAME="$(date +'%Y%m%d%H%M%S')"
-          echo "name=$RELEASE_NAME" >> $GITHUB_OUTPUT
-          echo "📦 Release name: $RELEASE_NAME"
-          echo "🌍 Environment:  ${{ inputs.environment }}"
-
-      # Показываем итоговую информацию о деплое
-      - name: Show deploy info
-        run: |
-          echo "=========================================="
-          echo "🚀 DEPLOY INFORMATION"
-          echo "=========================================="
-          echo "Release name:    ${{ steps.release.outputs.name }}"
-          echo "Environment:     ${{ inputs.environment }}"
-          echo "Repository:      ${{ github.repository }}"
-          echo "Branch:          ${{ github.ref_name }}"
-          echo "Commit SHA:      ${{ github.sha }}"
-          echo "Triggered by:    ${{ github.actor }}"
-          echo "=========================================="
-
-      # Копируем файлы в новый каталог релиза на сервере
-      - name: Upload new release
+      - name: Upload production Compose and Nginx config
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          source: "./"
-          target: ${{ vars.DEPLOY_PATH }}/releases/${{ steps.release.outputs.name }}
+          source: compose.production.yaml,docker/nginx.conf
+          target: ${{ vars.DEPLOY_PATH }}
           overwrite: true
-          strip_components: 0
-          rm: false
 
-      # Активируем релиз и очищаем старые версии
-      - name: Activate release, run migrations and cleanup
+      - name: Deploy image to server
         uses: appleboy/ssh-action@v1
+        env:
+          IMAGE_TAG: ${{ github.sha }}-${{ inputs.environment }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          envs: PHP_BIN
+          envs: IMAGE_TAG,DEPLOY_PATH
           script: |
-            set -e
+            set -eu
 
-            PHP_BIN="${PHP_BIN:-/opt/php85/bin/php}"
+            cd "$DEPLOY_PATH"
 
-            APP_DIR="${{ vars.DEPLOY_PATH }}"
-            RELEASE_DIR="$APP_DIR/releases/${{ steps.release.outputs.name }}"
-
-            if [ ! -d "$RELEASE_DIR" ]; then
-              echo "❌ Release directory not found: $RELEASE_DIR"
+            if [ ! -f .env ] || [ ! -f .deploy.env ] || [ ! -f mysql-root-password ] || [ ! -f compose.production.yaml ]; then
+              echo "Production configuration is missing in $DEPLOY_PATH"
               exit 1
             fi
 
-            # Симлинки на shared (сохраняются между релизами)
-            if [ ! -d "$APP_DIR/shared" ]; then
-              mkdir -p "$APP_DIR/shared"
-            fi
+            PREVIOUS_IMAGE_TAG="$(sed -n 's/^IMAGE_TAG=//p' .deploy.env | head -n 1)"
 
-            # .env: если в shared нет — берём из релиза или из .env.example
-            if [ ! -f "$APP_DIR/shared/.env" ]; then
-              if [ -f "$RELEASE_DIR/.env" ]; then
-                cp "$RELEASE_DIR/.env" "$APP_DIR/shared/.env"
-              elif [ -f "$RELEASE_DIR/.env.example" ]; then
-                cp "$RELEASE_DIR/.env.example" "$APP_DIR/shared/.env"
-              fi
-            fi
+            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml pull
+            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --wait --wait-timeout 120 mysql redis
+            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml run --rm --no-deps app php artisan migrate --force
+            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
 
-            # storage: выносим в shared
-            mkdir -p "$APP_DIR/shared/storage"
-            if [ -d "$RELEASE_DIR/storage" ]; then
-              cp -rn "$RELEASE_DIR/storage/." "$APP_DIR/shared/storage/" 2>/dev/null || true
-              rm -rf "$RELEASE_DIR/storage"
-            fi
+            printf 'IMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$IMAGE_TAG" "$PREVIOUS_IMAGE_TAG" > .deploy.env.tmp
+            mv .deploy.env.tmp .deploy.env
 
-            ln -sfn "$APP_DIR/shared/.env" "$RELEASE_DIR/.env"
-            ln -sfn "$APP_DIR/shared/storage" "$RELEASE_DIR/storage"
-            echo "✅ Symlinks to shared created"
-
-            # Права на bootstrap/cache и storage
-            chmod -R 775 "$RELEASE_DIR/storage" "$RELEASE_DIR/bootstrap/cache" 2>/dev/null || true
-            chown -R ${{ secrets.SSH_USER }}:${{ secrets.SSH_USER }} "$RELEASE_DIR"
-            echo "✅ Permissions set"
-
-            # Очистка кэша Laravel (на случай, если что-то закешировалось со старого релиза)
-            cd "$RELEASE_DIR"
-            $PHP_BIN artisan optimize:clear || true
-            echo "✅ Cache cleared"
-
-            # Миграции (--force для production)
-            $PHP_BIN artisan migrate --force || true
-            echo "✅ Migration completed"
-
-            # Кэширование конфигов и роутов
-            $PHP_BIN artisan config:cache
-            $PHP_BIN artisan route:cache
-            $PHP_BIN artisan view:cache
-            echo "✅ Cache config/route/view cleared"
-
-            # Симлинк storage:link
-            $PHP_BIN artisan storage:link || true
-            echo "✅ Storage link set"
-
-            # Атомарно переключаем current
-            ln -sfn "$RELEASE_DIR" "$APP_DIR/current"
-            echo "✅ Current symlink switched to: $RELEASE_DIR"
-
-            # Перезапускаем queue worker на активном релизе.
-            QUEUE_PID_FILE="$APP_DIR/shared/queue-worker.pid"
-            QUEUE_LOG_FILE="$APP_DIR/shared/queue-worker.log"
-
-            if [ -f "$QUEUE_PID_FILE" ]; then
-              QUEUE_PID="$(cat "$QUEUE_PID_FILE")"
-              if [ -n "$QUEUE_PID" ] && kill -0 "$QUEUE_PID" 2>/dev/null; then
-                kill "$QUEUE_PID" || true
-                for _ in 1 2 3 4 5; do
-                  kill -0 "$QUEUE_PID" 2>/dev/null || break
-                  sleep 1
-                done
-              fi
-              rm -f "$QUEUE_PID_FILE"
-            fi
-
-            cd "$APP_DIR/current"
-            nohup "$PHP_BIN" artisan queue:work \
-              --sleep=3 \
-              --tries=3 \
-              --timeout=85 \
-              --no-interaction \
-              >> "$QUEUE_LOG_FILE" 2>&1 < /dev/null &
-            QUEUE_PID="$!"
-            echo "$QUEUE_PID" > "$QUEUE_PID_FILE"
-            sleep 2
-
-            if ! kill -0 "$QUEUE_PID" 2>/dev/null; then
-              echo "❌ Queue worker failed to start. See $QUEUE_LOG_FILE"
-              exit 1
-            fi
-            echo "✅ Queue worker started with PID $QUEUE_PID"
-
-            # Перезапускаем Reverb на активном релизе.
-            REVERB_PID_FILE="$APP_DIR/shared/reverb.pid"
-            REVERB_LOG_FILE="$APP_DIR/shared/reverb.log"
-
-            if [ -f "$REVERB_PID_FILE" ]; then
-              REVERB_PID="$(cat "$REVERB_PID_FILE")"
-              if [ -n "$REVERB_PID" ] && kill -0 "$REVERB_PID" 2>/dev/null; then
-                kill "$REVERB_PID" || true
-                for _ in 1 2 3 4 5; do
-                  kill -0 "$REVERB_PID" 2>/dev/null || break
-                  sleep 1
-                done
-              fi
-              rm -f "$REVERB_PID_FILE"
-            fi
-
-            nohup "$PHP_BIN" artisan reverb:start --no-interaction \
-              >> "$REVERB_LOG_FILE" 2>&1 < /dev/null &
-            REVERB_PID="$!"
-            echo "$REVERB_PID" > "$REVERB_PID_FILE"
-            sleep 2
-
-            if ! kill -0 "$REVERB_PID" 2>/dev/null; then
-              echo "❌ Reverb failed to start. See $REVERB_LOG_FILE"
-              exit 1
-            fi
-            echo "✅ Reverb started with PID $REVERB_PID"
-
-            # Чистим старые релизы (оставляем 10)
-            cd "$APP_DIR/releases"
-            ls -1dt */ | tail -n +11 | xargs -r rm -rf
-            echo "🧹 Old releases cleaned up"
-
-            echo "=========================================="
-            echo "✅ DEPLOY COMPLETED"
-            echo "=========================================="
-            echo "Active release:  $RELEASE_NAME"
-            echo "Active path:     $RELEASE_DIR"
-            echo "Current symlink: $(readlink -f "$APP_DIR/current")"
-            echo "=========================================="
-
-      # Очищаем кеш OPcache
-      - name: Reset OPcache via HTTP
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            URL="${{ vars.SITE_URL }}/opcache-reset"
-            echo "🔄 Resetting OPcache..."
-            curl -sS "$URL" || echo "⚠️  OPcache reset failed"
+            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml ps
