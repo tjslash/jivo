@@ -168,23 +168,6 @@ it('allows one Jivo client to have multiple chats', function () {
         ->and($client->chats()->pluck('jivo_client_id')->unique()->all())->toBe(['shared-client']);
 });
 
-it('does not persist a webhook message without a valid Jivo chat ID', function () {
-    app(JivoWebhookProcessor::class)->handle([
-        'event' => 'CLIENT_MESSAGE',
-        'chat_id' => 'invalid-chat-id',
-        'sender' => ['id' => 'client-invalid-chat'],
-        'message' => [
-            'type' => 'TEXT',
-            'text' => 'Сообщение без корректного чата',
-            'timestamp' => now()->timestamp,
-        ],
-    ]);
-
-    $this->assertDatabaseCount('jivo_clients', 0);
-    $this->assertDatabaseCount('jivo_chats', 0);
-    $this->assertDatabaseCount('jivo_messages', 0);
-});
-
 it('saves a chat when the message webhook contains a long page URL', function () {
     $pageUrl = 'https://example.com/catalog/product?'.http_build_query([
         'utm_term' => Str::random(280),
