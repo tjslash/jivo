@@ -36,7 +36,7 @@
 
 ## 📚 Техническое задание
 
-https://itblag.github.io/jivo/technical-specifications.md
+https://itblag.github.io/jivo/technical-specifications.html
 
 ## 📚 Прототип
 
