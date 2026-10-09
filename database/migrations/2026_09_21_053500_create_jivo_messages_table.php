@@ -16,7 +16,7 @@ return new class extends Migration
             $table->id();
 
             $table->foreignId('chat_id')->constrained('jivo_chats')->cascadeOnDelete()->comment('Связь с чатом в нашей базе');
-            $table->unsignedBigInteger('jivo_chat_id')->comment('Идентификатор чата в Jivo');
+            $table->unsignedBigInteger('jivo_chat_id')->index()->comment('Идентификатор чата в Jivo');
             $table->string('type')->default('text')->comment('Тип сообщения: text, image, file, video, audio, location и т.д.');
             $table->text('text')->nullable()->comment('Текст сообщения для типа text');
             $table->string('button_id')->nullable()->comment('Идентификатор кнопки');
@@ -35,6 +35,7 @@ return new class extends Migration
             $table->unsignedBigInteger('timestamp')->index()->comment('Временная метка сообщения в формате Unix timestamp');
             $table->json('meta')->nullable()->comment('Дополнительные данные сообщения из Jivo');
             $table->timestamps();
+            $table->softDeletes();
             $table->index(['chat_id', 'timestamp']);
         });
     }

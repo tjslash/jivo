@@ -12,13 +12,20 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
+            $table->comment('Пользователи');
             $table->id();
-            $table->string('name');
-            $table->string('email')->unique();
+            $table->unsignedBigInteger('joomla_user_id')->nullable()->comment('Идентификатор пользователя в CRM');
+            $table->string('name')->comment('Имя');
+            $table->string('email')->unique()->comment('E-mail');
+            $table->string('phone', 32)->nullable()->unique()->comment('Номер телефона');
+            $table->string('position', 64)->nullable()->comment('Должность');
+            $table->string('avatar')->nullable()->comment('Аватар');
+            $table->enum('status', ['available', 'pause', 'vacation', 'sick'])->default('available')->comment('Статус');
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
