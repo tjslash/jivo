@@ -47,6 +47,7 @@ https://itblag.github.io/jivo/prototype.html
 https://itblag.github.io/jivo/BOT_API_4_14_1_добавление_accept_eula_v13_20261005_085502.pdf
 
 ## 🧪 Тестирование
+
 Запуск тестов:
 
 ```bash
@@ -65,16 +66,19 @@ https://itblag.github.io/jivo/BOT_API_4_14_1_добавление_accept_eula_v1
 ## 🔍 Качество кода
 
 ### Laravel Pint (Code Style Fixer)
+
 ```bash
 ./vendor/bin/sail pint --parallel
 ```
 
 ### Rector (Автоматический рефакторинг)
+
 ```bash
 ./vendor/bin/rector process
 ```
 
 ### Larastan (Статический анализ)
+
 ```bash
 ./vendor/bin/phpstan analyse
 ```
