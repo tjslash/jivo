@@ -45,15 +45,11 @@ const filteredChats = computed(() => {
 });
 
 const onlineChats = computed(() =>
-    filteredChats.value.filter((chat) =>
-        ['accepted'].includes(chat.status),
-    ),
+    filteredChats.value.filter((chat) => ['accepted'].includes(chat.status)),
 );
 
 const offlineChats = computed(() =>
-    filteredChats.value.filter(
-        (chat) => ['closed'].includes(chat.status),
-    ),
+    filteredChats.value.filter((chat) => ['closed'].includes(chat.status)),
 );
 
 function chatName(chat: Chat): string {
@@ -61,10 +57,9 @@ function chatName(chat: Chat): string {
 }
 
 function chatDescription(chat: Chat): string {
-    return chat.url
-        || chat.client?.description
-        || chat.channel_type
-        || 'Чат Jivo';
+    return (
+        chat.url || chat.client?.description || chat.channel_type || 'Чат Jivo'
+    );
 }
 
 function selectChat(chat: Chat): void {
@@ -119,10 +114,9 @@ onMounted(() => {
         }
 
         echoClient = echo;
-        echoClient.channel(chatListChannel)
-            .listen('.chat.updated', () => {
-                void loadChats();
-            });
+        echoClient.channel(chatListChannel).listen('.chat.updated', () => {
+            void loadChats();
+        });
     });
     void loadChats();
 });
@@ -145,64 +139,104 @@ onUnmounted(() => {
                     class="form-control form-control-alt"
                     placeholder="Поиск чатов..."
                     type="search"
-                >
+                />
                 <span class="input-group-text input-group-text-alt">
                     <i class="fa fa-fw fa-search"></i>
                 </span>
             </div>
         </form>
-        <div v-if="refreshError" class="px-3 py-2 text-danger">
+        <div v-if="refreshError" class="text-danger px-3 py-2">
             Не удалось обновить список чатов.
             <button class="btn btn-link p-0" type="button" @click="loadChats">
                 Повторить
             </button>
         </div>
-        <div class="block-content block-content-sm block-content-full bg-body-light">
+        <div
+            class="block-content block-content-sm block-content-full bg-body-light"
+        >
             <span class="text-uppercase fs-sm fw-bold">Онлайн</span>
         </div>
         <div class="block-content px-0">
-            <div v-if="loading" class="px-3 py-2 text-muted">Загрузка чатов...</div>
-            <div v-else-if="error" class="px-3 py-2 text-danger">
+            <div v-if="loading" class="text-muted px-3 py-2">
+                Загрузка чатов...
+            </div>
+            <div v-else-if="error" class="text-danger px-3 py-2">
                 Не удалось загрузить чаты.
-                <button class="btn btn-link p-0" type="button" @click="loadChats">
+                <button
+                    class="btn btn-link p-0"
+                    type="button"
+                    @click="loadChats"
+                >
                     Повторить
                 </button>
             </div>
-            <div v-else-if="onlineChats.length === 0" class="px-3 py-2 text-muted">
+            <div
+                v-else-if="onlineChats.length === 0"
+                class="text-muted px-3 py-2"
+            >
                 Нет активных чатов.
             </div>
             <ul v-else class="nav-items">
                 <li v-for="chat in onlineChats" :key="chat.id">
-                    <a class="d-flex py-2" href="javascript:void(0)" @click.prevent="selectChat(chat)">
-                        <div class="flex-shrink-0 mx-3 overlay-container">
-                            <img class="img-avatar img-avatar48" src="images/avatar.jpg" alt="">
-                            <span class="overlay-item item item-tiny item-circle border border-2 border-white bg-success"></span>
+                    <a
+                        class="d-flex py-2"
+                        href="javascript:void(0)"
+                        @click.prevent="selectChat(chat)"
+                    >
+                        <div class="overlay-container mx-3 flex-shrink-0">
+                            <img
+                                class="img-avatar img-avatar48"
+                                src="images/avatar.jpg"
+                                alt=""
+                            />
+                            <span
+                                class="overlay-item item item-tiny item-circle bg-success border border-2 border-white"
+                            ></span>
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fs-sm text-muted">{{ chatDescription(chat) }}</div>
+                            <div class="fs-sm text-muted">
+                                {{ chatDescription(chat) }}
+                            </div>
                         </div>
                     </a>
                 </li>
             </ul>
         </div>
-        <div class="block-content block-content-sm block-content-full bg-body-light">
+        <div
+            class="block-content block-content-sm block-content-full bg-body-light"
+        >
             <span class="text-uppercase fs-sm fw-bold">Оффлайн</span>
         </div>
         <div class="block-content px-0">
-            <div v-if="!loading && !error && offlineChats.length === 0" class="px-3 py-2 text-muted">
+            <div
+                v-if="!loading && !error && offlineChats.length === 0"
+                class="text-muted px-3 py-2"
+            >
                 Нет завершённых чатов.
             </div>
             <ul v-else-if="!loading && !error" class="nav-items">
                 <li v-for="chat in offlineChats" :key="chat.id">
-                    <a class="d-flex py-2" href="javascript:void(0)" @click.prevent="selectChat(chat)">
-                        <div class="flex-shrink-0 mx-3 overlay-container">
-                            <img class="img-avatar img-avatar48" src="images/avatar.jpg" alt="">
-                            <span class="overlay-item item item-tiny item-circle border border-2 border-white bg-muted"></span>
+                    <a
+                        class="d-flex py-2"
+                        href="javascript:void(0)"
+                        @click.prevent="selectChat(chat)"
+                    >
+                        <div class="overlay-container mx-3 flex-shrink-0">
+                            <img
+                                class="img-avatar img-avatar48"
+                                src="images/avatar.jpg"
+                                alt=""
+                            />
+                            <span
+                                class="overlay-item item item-tiny item-circle bg-muted border border-2 border-white"
+                            ></span>
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fw-normal fs-sm text-muted">{{ chatDescription(chat) }}</div>
+                            <div class="fw-normal fs-sm text-muted">
+                                {{ chatDescription(chat) }}
+                            </div>
                         </div>
                     </a>
                 </li>

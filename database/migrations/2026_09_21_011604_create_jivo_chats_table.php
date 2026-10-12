@@ -25,6 +25,7 @@ return new class extends Migration
             $table->timestamp('finished_at')->nullable()->comment('Время окончания чата');
             $table->json('meta')->nullable()->comment('Дополнительные параметры');
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

@@ -44,7 +44,8 @@ async function scrollToLatestMessage(): Promise<void> {
     await nextTick();
 
     if (messagesContainer.value) {
-        messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+        messagesContainer.value.scrollTop =
+            messagesContainer.value.scrollHeight;
     }
 }
 
@@ -66,16 +67,20 @@ function subscribeToChat(chatId: number): void {
     }
 
     subscribedChannel = `jivo-chat.${chatId}`;
-    echoClient.channel(subscribedChannel)
+    echoClient
+        .channel(subscribedChannel)
         .listen('.message.created', (message: ChatMessage) => {
-            handleMessageReceived(new CustomEvent('chat-message-received', {
-                detail: message,
-            }));
+            handleMessageReceived(
+                new CustomEvent('chat-message-received', {
+                    detail: message,
+                }),
+            );
         });
 }
 
 function handleMessageSending(event: Event): void {
-    const detail = (event as CustomEvent<{ chatId: number; text: string }>).detail;
+    const detail = (event as CustomEvent<{ chatId: number; text: string }>)
+        .detail;
 
     if (detail.chatId !== selectedChatId.value) {
         return;
@@ -103,14 +108,18 @@ function handleMessageSending(event: Event): void {
 }
 
 function handleMessageSent(event: Event): void {
-    const detail = (event as CustomEvent<{
-        chatId: number;
-        messageId?: number;
-    }>).detail;
+    const detail = (
+        event as CustomEvent<{
+            chatId: number;
+            messageId?: number;
+        }>
+    ).detail;
 
     if (detail.chatId === selectedChatId.value) {
         if (detail.messageId) {
-            messages.value = messages.value.filter((message) => !message.pending);
+            messages.value = messages.value.filter(
+                (message) => !message.pending,
+            );
             void scrollToLatestMessage();
         }
 
@@ -119,7 +128,8 @@ function handleMessageSent(event: Event): void {
 }
 
 function handleMessageSendFailed(event: Event): void {
-    const failedChatId = (event as CustomEvent<{ chatId: number }>).detail.chatId;
+    const failedChatId = (event as CustomEvent<{ chatId: number }>).detail
+        .chatId;
 
     if (failedChatId === selectedChatId.value) {
         messages.value = messages.value.filter((message) => !message.pending);
@@ -130,14 +140,15 @@ function handleMessageReceived(event: Event): void {
     const message = (event as CustomEvent<ChatMessage>).detail;
 
     if (
-        !selectedChatId.value
-        || !messages.value.some((item) => item.id === message.id)
+        !selectedChatId.value ||
+        !messages.value.some((item) => item.id === message.id)
     ) {
         if (selectedChatId.value) {
-            messages.value = messages.value.filter((item) =>
-                !item.pending
-                || item.text !== message.text
-                || item.direction !== message.direction,
+            messages.value = messages.value.filter(
+                (item) =>
+                    !item.pending ||
+                    item.text !== message.text ||
+                    item.direction !== message.direction,
             );
             messages.value.push(message);
             void scrollToLatestMessage();
@@ -152,7 +163,10 @@ function handleMessageReceived(event: Event): void {
     void scrollToLatestMessage();
 }
 
-async function loadMessages(chatId: number, showLoading = false): Promise<void> {
+async function loadMessages(
+    chatId: number,
+    showLoading = false,
+): Promise<void> {
     if (showLoading) {
         loading.value = true;
     }
@@ -169,27 +183,32 @@ async function loadMessages(chatId: number, showLoading = false): Promise<void> 
         );
 
         if (!response.ok) {
-            throw new Error(`Не удалось загрузить сообщения: ${response.status}`);
+            throw new Error(
+                `Не удалось загрузить сообщения: ${response.status}`,
+            );
         }
 
         const payload = (await response.json()) as { data?: ChatMessage[] };
         const serverMessages = payload.data ?? [];
         const pendingMessages = showLoading
             ? []
-            : messages.value.filter((message) =>
-                message.pending
-                && !serverMessages.some((serverMessage) =>
-                    serverMessage.text === message.text
-                    && serverMessage.direction === message.direction,
-                ),
-            );
+            : messages.value.filter(
+                  (message) =>
+                      message.pending &&
+                      !serverMessages.some(
+                          (serverMessage) =>
+                              serverMessage.text === message.text &&
+                              serverMessage.direction === message.direction,
+                      ),
+              );
 
         messages.value = [...serverMessages, ...pendingMessages];
     } catch (exception) {
         if (showLoading) {
-            error.value = exception instanceof Error
-                ? exception.message
-                : 'Не удалось загрузить сообщения.';
+            error.value =
+                exception instanceof Error
+                    ? exception.message
+                    : 'Не удалось загрузить сообщения.';
         }
     } finally {
         if (showLoading) {
@@ -208,7 +227,10 @@ async function retryMessage(message: ChatMessage): Promise<void> {
 
     try {
         const response = await fetch(
-            props.retryUrlTemplate.replace('__MESSAGE_ID__', String(message.id)),
+            props.retryUrlTemplate.replace(
+                '__MESSAGE_ID__',
+                String(message.id),
+            ),
             {
                 method: 'POST',
                 headers: {
@@ -221,7 +243,9 @@ async function retryMessage(message: ChatMessage): Promise<void> {
             const payload = (await response.json().catch(() => null)) as {
                 message?: string;
             } | null;
-            throw new Error(payload?.message || 'Не удалось повторить отправку.');
+            throw new Error(
+                payload?.message || 'Не удалось повторить отправку.',
+            );
         }
 
         if (selectedChatId.value) {
@@ -229,9 +253,10 @@ async function retryMessage(message: ChatMessage): Promise<void> {
             void scrollToLatestMessage();
         }
     } catch (exception) {
-        error.value = exception instanceof Error
-            ? exception.message
-            : 'Не удалось повторить отправку.';
+        error.value =
+            exception instanceof Error
+                ? exception.message
+                : 'Не удалось повторить отправку.';
     } finally {
         retryingMessageId.value = null;
     }
@@ -245,8 +270,10 @@ function messageTime(timestamp: number): string {
 }
 
 function isImage(message: ChatMessage): boolean {
-    return message.type.toLowerCase() === 'image'
-        || message.mime_type?.startsWith('image/') === true;
+    return (
+        message.type.toLowerCase() === 'image' ||
+        message.mime_type?.startsWith('image/') === true
+    );
 }
 
 function locationUrl(message: ChatMessage): string | null {
@@ -259,8 +286,8 @@ function locationUrl(message: ChatMessage): string | null {
 
 onMounted(() => {
     componentIsMounted = true;
-    messagesContainer.value = messagesRoot.value?.parentElement
-        ?? messagesRoot.value;
+    messagesContainer.value =
+        messagesRoot.value?.parentElement ?? messagesRoot.value;
 
     void import('../echo').then(({ default: echo }) => {
         if (!componentIsMounted) {
@@ -276,7 +303,10 @@ onMounted(() => {
     window.addEventListener('chat-selected', handleChatSelected);
     window.addEventListener('chat-message-sending', handleMessageSending);
     window.addEventListener('chat-message-sent', handleMessageSent);
-    window.addEventListener('chat-message-send-failed', handleMessageSendFailed);
+    window.addEventListener(
+        'chat-message-send-failed',
+        handleMessageSendFailed,
+    );
     window.addEventListener('chat-message-received', handleMessageReceived);
 });
 onUnmounted(() => {
@@ -284,7 +314,10 @@ onUnmounted(() => {
     window.removeEventListener('chat-selected', handleChatSelected);
     window.removeEventListener('chat-message-sending', handleMessageSending);
     window.removeEventListener('chat-message-sent', handleMessageSent);
-    window.removeEventListener('chat-message-send-failed', handleMessageSendFailed);
+    window.removeEventListener(
+        'chat-message-send-failed',
+        handleMessageSendFailed,
+    );
     window.removeEventListener('chat-message-received', handleMessageReceived);
     if (subscribedChannel !== null && echoClient) {
         echoClient.leave(subscribedChannel);
@@ -294,13 +327,13 @@ onUnmounted(() => {
 
 <template>
     <div ref="messagesRoot" class="w-100">
-        <div v-if="!selectedChatId" class="text-center text-muted py-5">
+        <div v-if="!selectedChatId" class="text-muted py-5 text-center">
             Выберите чат, чтобы посмотреть сообщения.
         </div>
-        <div v-else-if="loading" class="text-center text-muted py-5">
+        <div v-else-if="loading" class="text-muted py-5 text-center">
             Загрузка сообщений...
         </div>
-        <div v-else-if="error" class="text-center text-danger py-5">
+        <div v-else-if="error" class="text-danger py-5 text-center">
             {{ error }}
             <button
                 class="btn btn-link p-0"
@@ -310,7 +343,10 @@ onUnmounted(() => {
                 Повторить
             </button>
         </div>
-        <div v-else-if="messages.length === 0" class="text-center text-muted py-5">
+        <div
+            v-else-if="messages.length === 0"
+            class="text-muted py-5 text-center"
+        >
             В этом чате пока нет сообщений.
         </div>
         <div v-else class="d-flex flex-column gap-2">
@@ -318,12 +354,20 @@ onUnmounted(() => {
                 v-for="message in messages"
                 :key="message.id"
                 class="d-flex"
-                :class="message.direction === 'outgoing' ? 'justify-content-end' : 'justify-content-start'"
+                :class="
+                    message.direction === 'outgoing'
+                        ? 'justify-content-end'
+                        : 'justify-content-start'
+                "
             >
                 <div
                     class="rounded px-3 py-2"
-                    :class="message.direction === 'outgoing' ? 'bg-primary text-white' : 'bg-body-light'"
-                    style="max-width: 75%;"
+                    :class="
+                        message.direction === 'outgoing'
+                            ? 'bg-primary text-white'
+                            : 'bg-body-light'
+                    "
+                    style="max-width: 75%"
                 >
                     <div v-if="message.sender_name" class="fs-sm fw-semibold">
                         {{ message.sender_name }}
@@ -333,7 +377,9 @@ onUnmounted(() => {
                         Кнопка: {{ message.button_id }}
                     </div>
                     <a
-                        v-if="isImage(message) && (message.thumb || message.file)"
+                        v-if="
+                            isImage(message) && (message.thumb || message.file)
+                        "
                         class="d-block"
                         :href="message.file || message.thumb || undefined"
                         target="_blank"
@@ -343,13 +389,15 @@ onUnmounted(() => {
                             class="img-fluid rounded"
                             :src="message.thumb || message.file || undefined"
                             :alt="message.fileName || 'Изображение'"
-                            style="max-height: 240px;"
-                        >
+                            style="max-height: 240px"
+                        />
                     </a>
                     <a
                         v-else-if="message.file"
                         class="d-block"
-                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
+                        :class="
+                            message.direction === 'outgoing' ? 'text-white' : ''
+                        "
                         :href="message.file"
                         target="_blank"
                         rel="noopener noreferrer"
@@ -359,16 +407,24 @@ onUnmounted(() => {
                     <a
                         v-if="locationUrl(message)"
                         class="d-block"
-                        :class="message.direction === 'outgoing' ? 'text-white' : ''"
+                        :class="
+                            message.direction === 'outgoing' ? 'text-white' : ''
+                        "
                         :href="locationUrl(message) || undefined"
                         target="_blank"
                         rel="noopener noreferrer"
                     >
-                        Местоположение: {{ message.latitude }}, {{ message.longitude }}
+                        Местоположение: {{ message.latitude }},
+                        {{ message.longitude }}
                     </a>
-                    <div class="fs-xs opacity-75 text-end d-flex align-items-center justify-content-end gap-1">
+                    <div
+                        class="fs-xs d-flex align-items-center justify-content-end gap-1 text-end opacity-75"
+                    >
                         <button
-                            v-if="message.direction === 'outgoing' && message.delivered !== true"
+                            v-if="
+                                message.direction === 'outgoing' &&
+                                message.delivered !== true
+                            "
                             class="btn btn-link text-danger p-0"
                             type="button"
                             title="Повторить отправку"

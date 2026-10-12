@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\JivoMessageFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class JivoMessage extends Model
 {
+    /** @use HasFactory<JivoMessageFactory> */
+    use HasFactory;
+
     /**
      * Наименование таблицы, связанной с моделью.
      *

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Database\Factories\JivoChatFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class JivoChat extends Model
 {
+    /** @use HasFactory<JivoChatFactory> */
+    use HasFactory;
+
     /**
      * Наименование таблицы, связанной с моделью.
      *

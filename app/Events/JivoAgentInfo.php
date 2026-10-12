@@ -8,7 +8,7 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Событие с информацией об агенте, 
+ * Событие с информацией об агенте,
  * которую требуется отобразить в виджете (имя, позиция, аватарка).
  */
 class JivoAgentInfo

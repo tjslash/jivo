@@ -72,8 +72,9 @@ class JivoChatProcessor
     }
 
     /**
-     * Событие с информацией об агенте, 
+     * Событие с информацией об агенте,
      * которую требуется отобразить в виджете (имя, позиция, аватарка).
+     *
      * @param  JivoChat  $chat  Чат, для которого требуется отправить информацию об агенте.
      */
     public function sendAgentInfo(JivoChat $chat): void
@@ -92,7 +93,7 @@ class JivoChatProcessor
             'agent' => [
                 'display_name' => 'Артем',
                 'title' => 'Менеджер по продажам',
-                'avatar_url' => 'https://static.goodgame.ru/files/logotypes/cp_10052_mMWa_cup.jpg'
+                'avatar_url' => 'https://static.goodgame.ru/files/logotypes/cp_10052_mMWa_cup.jpg',
             ],
             'event' => 'AGENT_INFO',
         ];
@@ -115,7 +116,6 @@ class JivoChatProcessor
                 Log::channel('jivo')->error('Jivo message delivery failed', [
                     'exception' => $exception->getMessage(),
                 ]);
-
 
                 return;
             }

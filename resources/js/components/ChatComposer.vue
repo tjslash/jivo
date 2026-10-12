@@ -40,16 +40,21 @@ async function sendMessage(): Promise<void> {
     const messageText = text.value.trim();
     const selectedChatId = chatId.value;
 
-    window.dispatchEvent(new CustomEvent('chat-message-sending', {
-        detail: {
-            chatId: selectedChatId,
-            text: messageText,
-        },
-    }));
+    window.dispatchEvent(
+        new CustomEvent('chat-message-sending', {
+            detail: {
+                chatId: selectedChatId,
+                text: messageText,
+            },
+        }),
+    );
 
     try {
         const response = await fetch(
-            props.sendUrlTemplate.replace('__CHAT_ID__', String(selectedChatId)),
+            props.sendUrlTemplate.replace(
+                '__CHAT_ID__',
+                String(selectedChatId),
+            ),
             {
                 method: 'POST',
                 headers: {
@@ -64,7 +69,9 @@ async function sendMessage(): Promise<void> {
             const payload = (await response.json().catch(() => null)) as {
                 message?: string;
             } | null;
-            throw new Error(payload?.message || 'Не удалось отправить сообщение.');
+            throw new Error(
+                payload?.message || 'Не удалось отправить сообщение.',
+            );
         }
 
         text.value = '';
@@ -72,26 +79,33 @@ async function sendMessage(): Promise<void> {
             message_id?: number;
         } | null;
 
-        window.dispatchEvent(new CustomEvent('chat-message-sent', {
-            detail: {
-                chatId: selectedChatId,
-                messageId: payload?.message_id,
-            },
-        }));
+        window.dispatchEvent(
+            new CustomEvent('chat-message-sent', {
+                detail: {
+                    chatId: selectedChatId,
+                    messageId: payload?.message_id,
+                },
+            }),
+        );
     } catch (exception) {
-        window.dispatchEvent(new CustomEvent('chat-message-send-failed', {
-            detail: { chatId: selectedChatId },
-        }));
-        error.value = exception instanceof Error
-            ? exception.message
-            : 'Не удалось отправить сообщение.';
+        window.dispatchEvent(
+            new CustomEvent('chat-message-send-failed', {
+                detail: { chatId: selectedChatId },
+            }),
+        );
+        error.value =
+            exception instanceof Error
+                ? exception.message
+                : 'Не удалось отправить сообщение.';
     } finally {
         sending.value = false;
     }
 }
 
 onMounted(() => window.addEventListener('chat-selected', handleChatSelected));
-onUnmounted(() => window.removeEventListener('chat-selected', handleChatSelected));
+onUnmounted(() =>
+    window.removeEventListener('chat-selected', handleChatSelected),
+);
 </script>
 
 <template>
@@ -132,14 +146,14 @@ onUnmounted(() => window.removeEventListener('chat-selected', handleChatSelected
                 class="js-chat-input form-control form-control-alt border-0 bg-transparent"
                 :disabled="!chatId || sending"
                 placeholder="Напишите сообщение..."
-            >
+            />
             <button
                 type="submit"
                 class="btn btn-link"
                 :disabled="!chatId || !text.trim() || sending"
             >
                 <i class="fab fa-telegram-plane opacity-50"></i>
-                <span class="d-none d-sm-inline ms-1 fw-semibold">
+                <span class="d-none d-sm-inline fw-semibold ms-1">
                     {{ sending ? 'Отправка...' : 'Отправить' }}
                 </span>
             </button>
