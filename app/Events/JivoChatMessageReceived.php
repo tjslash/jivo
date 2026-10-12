@@ -16,7 +16,7 @@ class JivoChatMessageReceived
     /**
      * Создаёт событие входящего сообщения Jivo.
      *
-     * @param  array  $payload  Данные входящего сообщения.
+     * @param  array<string, mixed>  $payload  Данные входящего сообщения.
      * @param  string  $publicId  Публичный идентификатор канала Jivo.
      */
     public function __construct(

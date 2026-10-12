@@ -43,6 +43,8 @@ class JivoClient extends Model
 
     /**
      * Возвращает все чаты, связанные с клиентом.
+     *
+     * @return HasMany<JivoChat, $this>
      */
     public function chats(): HasMany
     {

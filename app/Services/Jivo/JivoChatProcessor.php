@@ -20,7 +20,7 @@ class JivoChatProcessor
     /**
      * Сохраняет входящее сообщение и связывает его с чатом.
      *
-     * @param  array  $payload  Данные входящего сообщения.
+     * @param  array<string, mixed>  $payload  Данные входящего сообщения.
      * @param  string  $publicId  Публичный идентификатор канала Jivo.
      */
     public function handle(array $payload, string $publicId): void
@@ -126,7 +126,7 @@ class JivoChatProcessor
      * Отправляет исходящее сообщение через Chat API Jivo.
      *
      * @param  JivoChat  $chat  Чат, в который отправляется сообщение.
-     * @param  JivoMessage|null  $message  Существующее сообщение для повторной отправки.
+     * @param  JivoMessage  $message  Существующее сообщение для повторной отправки.
      */
     public function send(
         JivoChat $chat,

@@ -47,6 +47,8 @@ class JivoChat extends Model
 
     /**
      * Возвращает клиента, которому принадлежит чат.
+     *
+     * @return BelongsTo<JivoClient, $this>
      */
     public function client(): BelongsTo
     {

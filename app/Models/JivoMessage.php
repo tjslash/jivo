@@ -102,8 +102,8 @@ class JivoMessage extends Model
     /**
      * Скоуп для выборки входящих сообщений (direction = 'incoming').
      *
-     * @param  Builder  $query  Построитель запроса Eloquent.
-     * @return Builder Возвращает тот же построитель для цепочек вызовов.
+     * @param  Builder<JivoMessage>  $query  Построитель запроса Eloquent.
+     * @return Builder<JivoMessage> Возвращает тот же построитель для цепочек вызовов.
      */
     public function scopeIncoming(Builder $query): Builder
     {
@@ -113,8 +113,8 @@ class JivoMessage extends Model
     /**
      * Скоуп для выборки исходящих сообщений (direction = 'outgoing').
      *
-     * @param  Builder  $query  Построитель запроса Eloquent.
-     * @return Builder Возвращает тот же построитель для цепочек вызовов.
+     * @param  Builder<JivoMessage>  $query  Построитель запроса Eloquent.
+     * @return Builder<JivoMessage> Возвращает тот же построитель для цепочек вызовов.
      */
     public function scopeOutgoing(Builder $query): Builder
     {
