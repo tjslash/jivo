@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * @property int $id
- * @property string $channel
+ * @property NotificationChannel $channel
  * @property string $subject
  * @property string $body
  * @property Carbon|null $created_at

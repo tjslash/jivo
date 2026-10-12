@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property int $id
  * @property int $jivo_message_id
- * @property string $type
+ * @property JivoAttachmentType $type
  * @property string $url
  * @property string $preview_url
  * @property string|null $mime_type

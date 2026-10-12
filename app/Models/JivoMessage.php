@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $thumb
  * @property string $latitude
  * @property string $longitude
- * @property string $direction
+ * @property JivoMessageDirection $direction
  * @property string $sender_id
  * @property string $sender_name
  * @property bool $delivered

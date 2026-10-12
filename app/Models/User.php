@@ -23,7 +23,7 @@ use Laravel\Fortify\PasskeyAuthenticatable;
  * @property string $phone
  * @property string $position
  * @property string $avatar
- * @property string $status
+ * @property UserStatus $status
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $remember_token

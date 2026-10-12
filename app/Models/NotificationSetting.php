@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property int $id
  * @property int $user_id
- * @property string $channel
+ * @property NotificationChannel $channel
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
