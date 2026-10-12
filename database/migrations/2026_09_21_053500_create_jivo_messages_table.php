@@ -15,7 +15,7 @@ return new class extends Migration
             $table->comment('Таблица сообщений Jivo');
             $table->id();
 
-            $table->foreignId('chat_id')->constrained('jivo_chats')->cascadeOnDelete()->comment('Связь с чатом в нашей базе');
+            $table->foreignId('chat_id')->constrained('jivo_chats')->cascadeOnDelete();
             $table->unsignedBigInteger('jivo_chat_id')->index()->comment('Идентификатор чата в Jivo');
             $table->string('type')->default('text')->comment('Тип сообщения: text, image, file, video, audio, location и т.д.');
             $table->text('text')->nullable()->comment('Текст сообщения для типа text');

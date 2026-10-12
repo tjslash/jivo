@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('notification_settings', function (Blueprint $table) {
             $table->comment('Настройки уведомлений пользователя');
             $table->id();
-            $table->foreignId('user_id')->index()->constrained('users')->cascadeOnUpdate()->comment('Пользователь');
+            $table->foreignId('user_id')->index()->constrained('users')->cascadeOnUpdate();
             $table->enum('channel', ['sms', 'telegram', 'max', 'email', 'push'])->index()->comment('Канал');
             $table->string('address')->nullable()->comment('Адрес для доставки уведомления');
             $table->boolean('is_active')->default(true)->index()->comment('Активен');

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\JivoAttachment as EnumsJivoAttachment;
 use App\Models\JivoAttachment;
 use App\Models\JivoMessage;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -18,7 +19,8 @@ class JivoAttachmentFactory extends Factory
      */
     public function definition(): array
     {
-        $type = fake()->randomElement(['VIDEO', 'PHOTO', 'AUDIO', 'VOICE', 'DOCUMENT', 'STICKER']);
+        /** @var EnumsJivoAttachment $type */
+        $type = fake()->randomElement(EnumsJivoAttachment::cases());
 
         return [
             'jivo_message_id' => JivoMessage::factory(),
@@ -26,10 +28,10 @@ class JivoAttachmentFactory extends Factory
             'url' => fake()->url(),
             'preview_url' => null,
             'mime_type' => match ($type) {
-                'VIDEO' => 'video/mp4',
-                'PHOTO', 'STICKER' => 'image/jpeg',
-                'AUDIO', 'VOICE' => 'audio/mpeg',
-                'DOCUMENT' => 'application/octet-stream',
+                EnumsJivoAttachment::Video => 'video/mp4',
+                EnumsJivoAttachment::Photo, EnumsJivoAttachment::Sticker => 'image/jpeg',
+                EnumsJivoAttachment::Audio, EnumsJivoAttachment::Voice => 'audio/mpeg',
+                EnumsJivoAttachment::Document => 'application/octet-stream',
             },
             'size' => fake()->numberBetween(1, 10_485_760),
         ];

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->comment('Прикрепленные файлы');
 
             $table->id();
-            $table->foreignId('jivo_message_id')->index()->constrained('jivo_messages')->comment('Идентификатор сообщения');
+            $table->foreignId('jivo_message_id')->index()->constrained('jivo_messages');
             $table->enum('type', ['VIDEO', 'PHOTO', 'AUDIO', 'VOICE', 'DOCUMENT', 'STICKER'])->index()->comment('Тип файла');
             $table->string('url')->comment('Ссылка на файл');
             $table->string('preview_url')->nullable()->comment('Ссыдка на превью файла');

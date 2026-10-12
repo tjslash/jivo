@@ -16,7 +16,7 @@ return new class extends Migration
             $table->id();
             $table->string('name')->comment('Название отдела');
             $table->string('slug')->index()->unique()->comment('Алиас');
-            $table->foreignId('rop_id')->index()->nullable()->constrained('users')->nullOnDelete()->comment('Руководитель отдела');
+            $table->foreignId('rop_id')->index()->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
         });
