@@ -11,14 +11,16 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class DepartmentFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Определяет состояние модели по умолчанию.
      *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
         return [
-            //
+            'name' => fake()->company(),
+            'slug' => fake()->unique()->slug(),
+            'rop_id' => null,
         ];
     }
 }

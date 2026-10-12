@@ -11,15 +11,24 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Заполняет базу данных начальными данными приложения.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
         User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
+        ]);
+
+        $this->call([
+            JivoClientSeeder::class,
+            DepartmentSeeder::class,
+            JivoChatSeeder::class,
+            JivoMessageSeeder::class,
+            JivoAttachmentSeeder::class,
+            DistributionRuleSeeder::class,
+            NotificationTemplateSeeder::class,
+            NotificationSettingSeeder::class,
         ]);
     }
 }
