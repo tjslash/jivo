@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $status
  * @property Carbon|null $accepted_at
  * @property Carbon|null $finished_at
- * @property array $meta
+ * @property array<string, mixed> $meta
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at

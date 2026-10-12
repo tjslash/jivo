@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $delivered
  * @property int $agent_id
  * @property int $timestamp
- * @property array $meta
+ * @property array<string, mixed> $meta
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at

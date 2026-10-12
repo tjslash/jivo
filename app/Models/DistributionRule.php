@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property int $id
  * @property int $department_id
- * @property array $conditions
- * @property array $actions
+ * @property array<string, mixed> $conditions
+ * @property array<string, mixed> $actions
  * @property string $ai_description
  * @property bool $is_active
  * @property Carbon|null $created_at

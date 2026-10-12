@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $city
  * @property string $description
  * @property bool $has_contacts
- * @property array $meta
+ * @property array<string, mixed> $meta
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
