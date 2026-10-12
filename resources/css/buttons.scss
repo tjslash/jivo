@@ -1,0 +1,32 @@
+@use './colors' as colors;
+
+.btn {
+    background: colors.$white;
+    border: 1px solid colors.$border;
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    color: colors.$text;
+    &:hover {
+        background: colors.$border;
+    }
+    &.primary {
+        background: colors.$primary;
+        border-color: colors.$primary;
+        color: colors.$white;
+        &:hover {
+            background: colors.$primary-dark;
+        }
+    }
+    &.danger {
+        background: colors.$white;
+        border-color: colors.$border;
+        color: colors.$danger;
+    }
+    &.small {
+        padding: 4px 9px;
+        font-size: 12px;
+        border-radius: 6px;
+    }
+}
