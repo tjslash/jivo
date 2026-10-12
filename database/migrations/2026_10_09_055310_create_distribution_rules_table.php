@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('distribution_rules', function (Blueprint $table) {
             $table->comment('Правила для распределения сообщений');
-        
+
             $table->id();
             $table->foreignId('department_id')->nullable()->index()->constrained('departments')->nullOnDelete()->comment('Отдел');
             $table->string('name')->comment('Название');
