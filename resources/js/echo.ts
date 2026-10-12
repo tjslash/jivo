@@ -1,7 +1,13 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
-(window as Window & { Pusher: typeof Pusher }).Pusher = Pusher;
+declare global {
+    interface Window {
+        Pusher: typeof Pusher;
+    }
+}
+
+window.Pusher = Pusher;
 
 const echo = new Echo({
     broadcaster: 'reverb',

@@ -3,13 +3,8 @@ import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
 import { store } from '@/routes/two-factor/login';
+import { OTPInput } from 'vue-input-otp';
 import type { TwoFactorConfigContent } from '@/types';
 
 const showRecoveryInput = ref<boolean>(false);
@@ -64,21 +59,25 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     class="flex flex-col items-center justify-center space-y-3 text-center"
                 >
                     <div class="flex w-full items-center justify-center">
-                        <InputOTP
+                        <OTPInput
                             id="otp"
                             v-model="code"
                             :maxlength="6"
                             :disabled="processing"
+                            inputmode="numeric"
+                            container-class="flex items-center gap-2"
                             autofocus
                         >
-                            <InputOTPGroup>
-                                <InputOTPSlot
-                                    v-for="index in 6"
+                            <template #default="{ slots }">
+                                <div
+                                    v-for="(slot, index) in slots"
                                     :key="index"
-                                    :index="index - 1"
-                                />
-                            </InputOTPGroup>
-                        </InputOTP>
+                                    class="border-input bg-background text-foreground relative flex size-10 items-center justify-center rounded-md border text-sm"
+                                >
+                                    {{ slot.char }}
+                                </div>
+                            </template>
+                        </OTPInput>
                     </div>
                     <InputError :message="errors.code" />
                 </div>
@@ -105,12 +104,13 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 reset-on-error
                 #default="{ errors, processing, clearErrors }"
             >
-                <Input
+                <input
                     name="recovery_code"
                     type="text"
                     placeholder="Enter recovery code"
                     :autofocus="showRecoveryInput"
                     required
+                    class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 />
                 <InputError :message="errors.recovery_code" />
                 <Button type="submit" class="w-full" :disabled="processing"

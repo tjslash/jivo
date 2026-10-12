@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { home } from '@/routes';
+import { dashboard } from '@/routes';
 
 defineProps<{
     title?: string;
@@ -22,7 +15,7 @@ defineProps<{
     >
         <div class="flex w-full max-w-md flex-col gap-6">
             <Link
-                :href="home()"
+                :href="dashboard()"
                 class="flex items-center gap-2 self-center font-medium"
             >
                 <div class="flex h-9 w-9 items-center justify-center">
@@ -33,17 +26,19 @@ defineProps<{
             </Link>
 
             <div class="flex flex-col gap-6">
-                <Card class="rounded-xl">
-                    <CardHeader class="px-10 pt-8 pb-0 text-center">
-                        <CardTitle class="text-xl">{{ title }}</CardTitle>
-                        <CardDescription>
+                <div
+                    class="bg-card text-card-foreground rounded-xl border shadow"
+                >
+                    <div class="px-10 pt-8 pb-0 text-center">
+                        <h2 class="text-xl font-semibold">{{ title }}</h2>
+                        <p class="text-muted-foreground text-sm">
                             {{ description }}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent class="px-10 py-8">
+                        </p>
+                    </div>
+                    <div class="px-10 py-8">
                         <slot />
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
