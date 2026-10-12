@@ -61,3 +61,26 @@ it('allows mass assignment for every schema field intended to be writable', func
         ->and((new JivoAttachment)->isFillable('mime_type'))->toBeTrue()
         ->and((new JivoAttachment)->isFillable('mimi_type'))->toBeFalse();
 });
+
+it('exposes relationships defined by model foreign keys and pivot tables', function () {
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $department = Department::factory()->for($leader, 'rop')->create();
+    $department->users()->attach($member);
+    $rule = DistributionRule::factory()->for($department)->create();
+    $setting = NotificationSetting::factory()->for($member)->create();
+
+    $message = JivoMessage::factory()->create();
+    $attachment = JivoAttachment::factory()->for($message, 'message')->create();
+
+    expect($leader->ledDepartments()->whereKey($department)->exists())->toBeTrue()
+        ->and($department->rop->is($leader))->toBeTrue()
+        ->and($department->users()->whereKey($member)->exists())->toBeTrue()
+        ->and($member->departments()->whereKey($department)->exists())->toBeTrue()
+        ->and($department->distributionRules()->whereKey($rule)->exists())->toBeTrue()
+        ->and($rule->department->is($department))->toBeTrue()
+        ->and($member->notificationSettings()->whereKey($setting)->exists())->toBeTrue()
+        ->and($setting->user->is($member))->toBeTrue()
+        ->and($message->attachments()->whereKey($attachment)->exists())->toBeTrue()
+        ->and($attachment->message->is($message))->toBeTrue();
+});

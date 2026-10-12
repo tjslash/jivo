@@ -7,6 +7,8 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -35,6 +37,36 @@ class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable;
+
+    /**
+     * Возвращает отделы, которыми руководит пользователь.
+     *
+     * @return HasMany<Department, $this>
+     */
+    public function ledDepartments(): HasMany
+    {
+        return $this->hasMany(Department::class, 'rop_id');
+    }
+
+    /**
+     * Возвращает отделы, в которых состоит пользователь.
+     *
+     * @return BelongsToMany<Department, $this>
+     */
+    public function departments(): BelongsToMany
+    {
+        return $this->belongsToMany(Department::class)->withTimestamps();
+    }
+
+    /**
+     * Возвращает настройки уведомлений пользователя.
+     *
+     * @return HasMany<NotificationSetting, $this>
+     */
+    public function notificationSettings(): HasMany
+    {
+        return $this->hasMany(NotificationSetting::class);
+    }
 
     /**
      * Get the attributes that should be cast.

@@ -7,6 +7,7 @@ use Database\Factories\DistributionRuleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
@@ -23,6 +24,16 @@ class DistributionRule extends Model
 {
     /** @use HasFactory<DistributionRuleFactory> */
     use HasFactory;
+
+    /**
+     * Возвращает отдел, к которому относится правило.
+     *
+     * @return BelongsTo<Department, $this>
+     */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
+    }
 
     /**
      * Приведение значений атрибутов к определённым типам.

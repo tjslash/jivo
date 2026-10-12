@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -86,6 +87,16 @@ class JivoMessage extends Model
     public function chat(): BelongsTo
     {
         return $this->belongsTo(JivoChat::class, 'chat_id');
+    }
+
+    /**
+     * Возвращает вложения сообщения.
+     *
+     * @return HasMany<JivoAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(JivoAttachment::class);
     }
 
     /**

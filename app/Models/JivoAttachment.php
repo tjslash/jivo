@@ -8,6 +8,7 @@ use Database\Factories\JivoAttachmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
@@ -26,6 +27,16 @@ class JivoAttachment extends Model
 {
     /** @use HasFactory<JivoAttachmentFactory> */
     use HasFactory;
+
+    /**
+     * Возвращает сообщение, к которому относится вложение.
+     *
+     * @return BelongsTo<JivoMessage, $this>
+     */
+    public function message(): BelongsTo
+    {
+        return $this->belongsTo(JivoMessage::class, 'jivo_message_id');
+    }
 
     /**
      * Приведение значений атрибутов к определённым типам.
