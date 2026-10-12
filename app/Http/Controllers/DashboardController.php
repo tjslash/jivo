@@ -11,4 +11,9 @@ class DashboardController extends Controller
     {
         return view('login');
     }
+
+    public function login(Request $request): View
+    {
+        return view('login');
+    }
 }

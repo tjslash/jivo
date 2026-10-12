@@ -39,4 +39,11 @@ return [
         'provider_id' => env('JIVO_PROVIDER_ID'),
         'bot_token' => env('JIVO_BOT_TOKEN'),
     ],
+
+    'crm' => [
+        'authorization_url' => env('CRM_AUTHORIZATION_URL'),
+        'token_validation_url' => env('CRM_TOKEN_VALIDATION_URL'),
+        'client_id' => env('CRM_CLIENT_ID'),
+        'client_secret' => env('CRM_CLIENT_SECRET'),
+    ],
 ];
