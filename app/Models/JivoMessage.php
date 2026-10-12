@@ -2,53 +2,65 @@
 
 namespace App\Models;
 
+use App\Enums\JivoMessageDirection;
+use Carbon\Carbon;
 use Database\Factories\JivoMessageFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Представляет сообщение, полученное или отправленное через Jivo.
+ * @property int $id
+ * @property int $chat_id
+ * @property int $jivo_chat_id
+ * @property string $type
+ * @property string $text
+ * @property string $button_id
+ * @property string $file
+ * @property string $fileName
+ * @property int $file_size
+ * @property string $mime_type
+ * @property string $thumb
+ * @property string $latitude
+ * @property string $longitude
+ * @property string $direction
+ * @property string $sender_id
+ * @property string $sender_name
+ * @property bool $delivered
+ * @property int $agent_id
+ * @property int $timestamp
+ * @property array $meta
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
+#[Fillable([
+    'chat_id',
+    'jivo_chat_id',
+    'type',
+    'text',
+    'button_id',
+    'file',
+    'fileName',
+    'file_size',
+    'mime_type',
+    'thumb',
+    'latitude',
+    'longitude',
+    'direction',
+    'sender_id',
+    'sender_name',
+    'delivered',
+    'agent_id',
+    'timestamp',
+    'meta',
+])]
 class JivoMessage extends Model
 {
     /** @use HasFactory<JivoMessageFactory> */
     use HasFactory;
-
-    /**
-     * Наименование таблицы, связанной с моделью.
-     *
-     * @var string
-     */
-    protected $table = 'jivo_messages';
-
-    /**
-     * Атрибуты, доступные для массового заполнения.
-     *
-     * @var array<int, string>
-     */
-    protected $fillable = [
-        'chat_id',
-        'jivo_chat_id',
-        'type',
-        'text',
-        'button_id',
-        'file',
-        'fileName',
-        'file_size',
-        'mime_type',
-        'thumb',
-        'latitude',
-        'longitude',
-        'direction',
-        'delivered',
-        'sender_id',
-        'sender_name',
-        'agent_id',
-        'timestamp',
-        'meta',
-    ];
 
     /**
      * Приведение значений атрибутов к определённым типам.
@@ -56,7 +68,11 @@ class JivoMessage extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'chat_id' => 'integer',
+        'jivo_chat_id' => 'integer',
+        'file_size' => 'integer',
         'meta' => 'array',
+        'direction' => JivoMessageDirection::class,
         'timestamp' => 'integer',
         'agent_id' => 'integer',
         'delivered' => 'boolean',
@@ -80,7 +96,7 @@ class JivoMessage extends Model
      */
     public function scopeIncoming(Builder $query): Builder
     {
-        return $query->where('direction', 'incoming');
+        return $query->where('direction', JivoMessageDirection::Incoming->value);
     }
 
     /**
@@ -91,6 +107,6 @@ class JivoMessage extends Model
      */
     public function scopeOutgoing(Builder $query): Builder
     {
-        return $query->where('direction', 'outgoing');
+        return $query->where('direction', JivoMessageDirection::Outgoing->value);
     }
 }

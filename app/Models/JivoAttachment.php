@@ -2,11 +2,39 @@
 
 namespace App\Models;
 
+use App\Enums\JivoAttachment as JivoAttachmentType;
+use Carbon\Carbon;
+use Database\Factories\JivoAttachmentFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property int $jivo_message_id
+ * @property string $type
+ * @property string $url
+ * @property string $preview_url
+ * @property string|null $mime_type
+ * @property int $size
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
+ */
+#[Fillable(['jivo_message_id', 'type', 'url', 'preview_url', 'mime_type', 'size'])]
 class JivoAttachment extends Model
 {
     /** @use HasFactory<JivoAttachmentFactory> */
     use HasFactory;
+
+    /**
+     * Приведение значений атрибутов к определённым типам.
+     *
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'jivo_message_id' => 'integer',
+        'type' => JivoAttachmentType::class,
+        'size' => 'integer',
+    ];
 }

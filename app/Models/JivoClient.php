@@ -2,38 +2,33 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Database\Factories\JivoClientFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Представляет клиента Jivo.
+ * @property int $id
+ * @property int $joomla_client_id
+ * @property string $jivo_client_id
+ * @property string $name
+ * @property string $email
+ * @property string $phone
+ * @property string $city
+ * @property string $description
+ * @property bool $has_contacts
+ * @property array $meta
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
+#[Fillable(['joomla_client_id', 'jivo_client_id', 'name', 'email', 'phone', 'city', 'description', 'has_contacts', 'meta'])]
 class JivoClient extends Model
 {
     /** @use HasFactory<JivoClientFactory> */
     use HasFactory;
-
-    /**
-     * Наименование таблицы, связанной с моделью.
-     *
-     * @var string
-     */
-    protected $table = 'jivo_clients';
-
-    /**
-     * Атрибуты, доступные для массового заполнения.
-     *
-     * @var array<int, string>
-     */
-    protected $fillable = [
-        'jivo_client_id',
-        'name',
-        'description',
-        'has_contacts',
-        'meta',
-    ];
 
     /**
      * Приведение значений атрибутов к определённым типам.
@@ -41,6 +36,7 @@ class JivoClient extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'joomla_client_id' => 'integer',
         'meta' => 'array',
         'has_contacts' => 'boolean',
     ];
