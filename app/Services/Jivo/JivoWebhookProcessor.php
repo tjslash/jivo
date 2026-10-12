@@ -21,7 +21,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает payload события Jivo.
      *
-     * @param  array  $payload  Данные webhook-события.
+     * @param  array<string, mixed>  $payload  Данные webhook-события.
      */
     public function handle(array $payload): void
     {
@@ -52,7 +52,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие отправки сообщения клиентом.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleClientMessage(array $payload): void
     {
@@ -78,7 +78,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие недоступности агента.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleAgentUnavailable(array $payload): void
     {
@@ -89,7 +89,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие закрытия чата.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleChatClosed(array $payload): void
     {
@@ -103,7 +103,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие оценки клиента.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleClientRated(array $payload): void
     {
@@ -114,7 +114,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие, когда клиент печатает сообщение.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleClientTyping(array $payload): void
     {
@@ -125,7 +125,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие незавершённого сообщения клиента.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleClientUnfinishedMessage(array $payload): void
     {
@@ -136,7 +136,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие статуса клиента.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     protected function handleClientStatusMessage(array $payload): void
     {
@@ -147,7 +147,7 @@ class JivoWebhookProcessor
     /**
      * Создаёт или обновляет клиента Jivo.
      *
-     * @param  array  $sender  Данные отправителя.
+     * @param  array<string, mixed>  $sender  Данные отправителя.
      * @return JivoClient Сохранённый клиент.
      */
     private function upsertClient(array $sender): JivoClient
@@ -173,9 +173,9 @@ class JivoWebhookProcessor
     /**
      * Создаёт или обновляет чат Jivo.
      *
-     * @param  array  $payload  Полный payload события.
-     * @param  array  $sender  Данные отправителя.
-     * @param  array  $channel  Данные канала.
+     * @param  array<string, mixed>  $payload  Полные данные события.
+     * @param  array<string, mixed>  $sender  Данные отправителя.
+     * @param  array<string, mixed>  $channel  Данные канала.
      * @param  JivoClient  $client  Клиент, связанный с чатом.
      * @return JivoChat Сохранённый чат.
      */
@@ -210,7 +210,7 @@ class JivoWebhookProcessor
      *
      * @param  JivoChat  $chat  Чат, которому принадлежит сообщение.
      * @param  JivoClient  $client  Клиент, отправивший сообщение.
-     * @param  array  $message  Данные сообщения из webhook.
+     * @param  array<string, mixed>  $message  Данные сообщения из webhook.
      * @return array<string, mixed> Данные для создания записи сообщения.
      */
     private function buildMessageData(JivoChat $chat, JivoClient $client, array $message): array
@@ -242,7 +242,7 @@ class JivoWebhookProcessor
     /**
      * Обрабатывает событие обновления клиента.
      *
-     * @param  array  $payload  Данные события.
+     * @param  array<string, mixed>  $payload  Данные события.
      */
     private function handleClientUpdated(array $payload): void
     {

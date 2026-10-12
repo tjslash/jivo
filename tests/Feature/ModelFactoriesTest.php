@@ -1,5 +1,9 @@
 <?php
 
+use App\Enums\JivoAttachment as JivoAttachmentType;
+use App\Enums\JivoMessageDirection;
+use App\Enums\NotificationChannel;
+use App\Enums\UserStatus;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoAttachment;
@@ -26,4 +30,57 @@ it('creates records for every model using its table schema', function () {
     foreach ($models as $model) {
         $this->assertModelExists($model);
     }
+});
+
+it('casts model enum attributes to their backed enum types', function () {
+    $user = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $attachment = JivoAttachment::factory()->create([
+        'type' => JivoAttachmentType::Photo,
+    ]);
+    $setting = NotificationSetting::factory()->create([
+        'channel' => NotificationChannel::Email,
+    ]);
+    $template = NotificationTemplate::factory()->create([
+        'channel' => NotificationChannel::Telegram,
+    ]);
+    $message = JivoMessage::factory()->create([
+        'direction' => JivoMessageDirection::Incoming,
+    ]);
+
+    expect($user->refresh()->status)->toBe(UserStatus::Available)
+        ->and($attachment->refresh()->type)->toBe(JivoAttachmentType::Photo)
+        ->and($setting->refresh()->channel)->toBe(NotificationChannel::Email)
+        ->and($template->refresh()->channel)->toBe(NotificationChannel::Telegram)
+        ->and($message->refresh()->direction)->toBe(JivoMessageDirection::Incoming);
+});
+
+it('allows mass assignment for every schema field intended to be writable', function () {
+    expect((new DistributionRule)->isFillable('priority'))->toBeTrue()
+        ->and((new JivoAttachment)->isFillable('mime_type'))->toBeTrue()
+        ->and((new JivoAttachment)->isFillable('mimi_type'))->toBeFalse();
+});
+
+it('exposes relationships defined by model foreign keys and pivot tables', function () {
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $department = Department::factory()->for($leader, 'rop')->create();
+    $department->users()->attach($member);
+    $rule = DistributionRule::factory()->for($department)->create();
+    $setting = NotificationSetting::factory()->for($member)->create();
+
+    $message = JivoMessage::factory()->create();
+    $attachment = JivoAttachment::factory()->for($message, 'message')->create();
+
+    expect($leader->ledDepartments()->whereKey($department)->exists())->toBeTrue()
+        ->and($department->rop->is($leader))->toBeTrue()
+        ->and($department->users()->whereKey($member)->exists())->toBeTrue()
+        ->and($member->departments()->whereKey($department)->exists())->toBeTrue()
+        ->and($department->distributionRules()->whereKey($rule)->exists())->toBeTrue()
+        ->and($rule->department->is($department))->toBeTrue()
+        ->and($member->notificationSettings()->whereKey($setting)->exists())->toBeTrue()
+        ->and($setting->user->is($member))->toBeTrue()
+        ->and($message->attachments()->whereKey($attachment)->exists())->toBeTrue()
+        ->and($attachment->message->is($message))->toBeTrue();
 });

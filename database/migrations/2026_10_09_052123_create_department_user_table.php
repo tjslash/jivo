@@ -14,8 +14,8 @@ return new class extends Migration
         Schema::create('department_user', function (Blueprint $table) {
             $table->comment('Связь отдел <=> пользователь');
             $table->id();
-            $table->foreignId('user_id')->constrained('users')->comment('Пользователь');
-            $table->foreignId('department_id')->constrained('departments')->comment('Отдел');
+            $table->foreignId('user_id')->constrained('users');
+            $table->foreignId('department_id')->constrained('departments');
             $table->timestamps();
 
             $table->index(['user_id', 'department_id']);

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\NotificationChannel;
 use App\Models\NotificationSetting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -19,16 +20,17 @@ class NotificationSettingFactory extends Factory
      */
     public function definition(): array
     {
-        $channel = fake()->randomElement(['sms', 'telegram', 'max', 'email', 'push']);
+        /** @var NotificationChannel $channel */
+        $channel = fake()->randomElement(NotificationChannel::cases());
 
         return [
             'user_id' => User::factory(),
             'channel' => $channel,
             'address' => match ($channel) {
-                'sms' => fake()->e164PhoneNumber(),
-                'telegram', 'max' => (string) fake()->numberBetween(1, 2_147_483_647),
-                'email' => fake()->safeEmail(),
-                'push' => Str::random(64),
+                NotificationChannel::Sms => fake()->e164PhoneNumber(),
+                NotificationChannel::Telegram, NotificationChannel::Max => (string) fake()->numberBetween(1, 2_147_483_647),
+                NotificationChannel::Email => fake()->safeEmail(),
+                NotificationChannel::Push => Str::random(64),
             },
             'is_active' => true,
         ];

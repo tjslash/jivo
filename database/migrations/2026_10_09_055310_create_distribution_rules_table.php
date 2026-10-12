@@ -15,7 +15,7 @@ return new class extends Migration
             $table->comment('Правила для распределения сообщений');
 
             $table->id();
-            $table->foreignId('department_id')->nullable()->index()->constrained('departments')->nullOnDelete()->comment('Отдел');
+            $table->foreignId('department_id')->nullable()->index()->constrained('departments')->nullOnDelete();
             $table->string('name')->comment('Название');
             $table->json('conditions')->comment('Условия');
             $table->json('actions')->comment('Действия');

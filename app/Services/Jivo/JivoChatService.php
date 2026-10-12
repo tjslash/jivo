@@ -2,6 +2,7 @@
 
 namespace App\Services\Jivo;
 
+use App\Enums\JivoMessageDirection;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
 use Illuminate\Support\Collection;
@@ -14,7 +15,7 @@ class JivoChatService
     /**
      * Возвращает последние чаты вместе с краткими данными клиентов.
      *
-     * @return Collection<int, array<string, mixed>> Список чатов для API.
+     * @return Collection<int, array{id: int, jivo_chat_id: int, status: string, url: string, channel_id: string, channel_type: string, accepted_at: string|null, finished_at: string|null, updated_at: string|null, client: array{name: string, description: string, has_contacts: bool}|null}> Список чатов для API.
      */
     public function getLatestChats(): Collection
     {
@@ -59,7 +60,7 @@ class JivoChatService
      * Возвращает сообщения выбранного чата в хронологическом порядке.
      *
      * @param  JivoChat  $chat  Выбранный чат.
-     * @return Collection<int, array<string, mixed>> Список сообщений для API.
+     * @return Collection<int, array{id: int, type: string, text: string, button_id: string, file: string, fileName: string, file_size: int, mime_type: string, thumb: string, latitude: string, longitude: string, direction: JivoMessageDirection, delivered: bool, sender_name: string, agent_id: int, timestamp: int, created_at: string|null}> Список сообщений для API.
      */
     public function getChatMessages(JivoChat $chat): Collection
     {
