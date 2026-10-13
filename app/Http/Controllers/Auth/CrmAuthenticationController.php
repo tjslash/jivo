@@ -76,12 +76,14 @@ class CrmAuthenticationController extends Controller
 
         $validated = $validator->validated();
         $expectedState = $request->session()->get('crm_sso_state');
+        $stateMatches = is_string($expectedState)
+            && hash_equals($expectedState, $validated['state']);
 
-        // abort_unless(
-        //     is_string($expectedState) && hash_equals($expectedState, $validated['state']),
-        //     419,
-        //     'Проверка состояния авторизации CRM не пройдена.',
-        // );
+        abort_unless(
+            $stateMatches,
+            419,
+            'Проверка состояния авторизации CRM не пройдена.',
+        );
 
         $request->session()->forget('crm_sso_state');
 
