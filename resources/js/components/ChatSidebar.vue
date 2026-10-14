@@ -20,6 +20,7 @@ const props = defineProps<{
 
 const chats = ref<Chat[]>([]);
 const search = ref('');
+const selectedChatId = ref<number | null>(null);
 const loading = ref(true);
 const error = ref(false);
 const refreshError = ref(false);
@@ -45,11 +46,15 @@ const filteredChats = computed(() => {
 });
 
 const onlineChats = computed(() =>
-    filteredChats.value.filter((chat) => ['accepted'].includes(chat.status)),
+    filteredChats.value.filter((chat) =>
+        ['accepted', 'active'].includes(chat.status),
+    ),
 );
 
 const offlineChats = computed(() =>
-    filteredChats.value.filter((chat) => ['closed'].includes(chat.status)),
+    filteredChats.value.filter((chat) =>
+        ['closed', 'offline'].includes(chat.status),
+    ),
 );
 
 function chatName(chat: Chat): string {
@@ -58,11 +63,34 @@ function chatName(chat: Chat): string {
 
 function chatDescription(chat: Chat): string {
     return (
-        chat.url || chat.client?.description || chat.channel_type || 'Чат Jivo'
+        chat.channel_type || chat.client?.description || chat.url || 'Чат Jivo'
     );
 }
 
+function chatChannelType(chat: Chat): string {
+    switch (chat.channel_type) {
+        case 'avito':
+            return 'Авито';
+        case 'drom':
+            return 'Дром.ру';
+        case 'widget':
+            return 'Сайт';
+        default:
+            return chat.channel_type || 'Чат Jivo';
+    }
+}
+
+function chatInitials(chat: Chat): string {
+    const name = chatName(chat);
+    const words = name.trim().split(/\s+/);
+
+    return words.length > 1
+        ? `${words[0][0]}${words[1][0]}`.toLocaleUpperCase()
+        : name.slice(0, 2).toLocaleUpperCase();
+}
+
 function selectChat(chat: Chat): void {
+    selectedChatId.value = chat.id;
     window.dispatchEvent(new CustomEvent('chat-selected', { detail: chat }));
 }
 
@@ -131,16 +159,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div>
-        <form class="push" @submit.prevent>
-            <div class="input-group">
+    <div class="chat-sidebar-content">
+        <form class="chat-search" @submit.prevent>
+            <div class="chat-search-input">
                 <input
                     v-model="search"
-                    class="form-control form-control-alt"
+                    class="form-control"
                     placeholder="Поиск чатов..."
                     type="search"
                 />
-                <span class="input-group-text input-group-text-alt">
+                <span aria-hidden="true">
                     <i class="fa fa-fw fa-search"></i>
                 </span>
             </div>
@@ -151,12 +179,8 @@ onUnmounted(() => {
                 Повторить
             </button>
         </div>
-        <div
-            class="block-content block-content-sm block-content-full bg-body-light"
-        >
-            <span class="text-uppercase fs-sm fw-bold">Онлайн</span>
-        </div>
-        <div class="block-content px-0">
+        <section class="chat-group">
+            <h2 class="chat-group-title">В работе</h2>
             <div v-if="loading" class="text-muted px-3 py-2">
                 Загрузка чатов...
             </div>
@@ -170,77 +194,67 @@ onUnmounted(() => {
                     Повторить
                 </button>
             </div>
-            <div
-                v-else-if="onlineChats.length === 0"
-                class="text-muted px-3 py-2"
-            >
+            <div v-else-if="onlineChats.length === 0" class="chat-empty">
                 Нет активных чатов.
             </div>
-            <ul v-else class="nav-items">
+            <ul v-else class="chat-items">
                 <li v-for="chat in onlineChats" :key="chat.id">
-                    <a
-                        class="d-flex py-2"
-                        href="javascript:void(0)"
-                        @click.prevent="selectChat(chat)"
+                    <button
+                        class="chat-item"
+                        :class="{ active: selectedChatId === chat.id }"
+                        type="button"
+                        :aria-pressed="selectedChatId === chat.id"
+                        @click="selectChat(chat)"
                     >
-                        <div class="overlay-container mx-3 flex-shrink-0">
-                            <img
-                                class="img-avatar img-avatar48"
-                                src="images/avatar.jpg"
-                                alt=""
-                            />
-                            <span
-                                class="overlay-item item item-tiny item-circle bg-success border border-2 border-white"
-                            ></span>
+                        <div class="avatar">
+                            {{ chatInitials(chat) }}
                         </div>
-                        <div class="flex-grow-1">
-                            <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fs-sm text-muted">
-                                {{ chatDescription(chat) }}
+                        <div class="info">
+                            <div class="name">
+                                <span class="status-dot s-active"></span>
+                                {{ chatName(chat) }}
+                            </div>
+                            <div class="meta">
+                                {{ chatChannelType(chat) }}
                             </div>
                         </div>
-                    </a>
+                    </button>
                 </li>
             </ul>
-        </div>
-        <div
-            class="block-content block-content-sm block-content-full bg-body-light"
-        >
-            <span class="text-uppercase fs-sm fw-bold">Оффлайн</span>
-        </div>
-        <div class="block-content px-0">
+        </section>
+
+        <section class="chat-group">
+            <h2 class="chat-group-title">Завершённые</h2>
             <div
                 v-if="!loading && !error && offlineChats.length === 0"
-                class="text-muted px-3 py-2"
+                class="chat-empty"
             >
                 Нет завершённых чатов.
             </div>
-            <ul v-else-if="!loading && !error" class="nav-items">
+            <ul v-else-if="!loading && !error" class="chat-items">
                 <li v-for="chat in offlineChats" :key="chat.id">
-                    <a
-                        class="d-flex py-2"
-                        href="javascript:void(0)"
-                        @click.prevent="selectChat(chat)"
+                    <button
+                        class="chat-item"
+                        :class="{ active: selectedChatId === chat.id }"
+                        type="button"
+                        :aria-pressed="selectedChatId === chat.id"
+                        @click="selectChat(chat)"
                     >
-                        <div class="overlay-container mx-3 flex-shrink-0">
-                            <img
-                                class="img-avatar img-avatar48"
-                                src="images/avatar.jpg"
-                                alt=""
-                            />
-                            <span
-                                class="overlay-item item item-tiny item-circle bg-muted border border-2 border-white"
-                            ></span>
+                        <div class="avatar">
+                            {{ chatInitials(chat) }}
                         </div>
-                        <div class="flex-grow-1">
-                            <div class="fw-semibold">{{ chatName(chat) }}</div>
-                            <div class="fw-normal fs-sm text-muted">
-                                {{ chatDescription(chat) }}
+                        <div class="info">
+                            <div class="name">
+                                <span class="status-dot s-closed"></span>
+                                {{ chatName(chat) }}
+                            </div>
+                            <div class="meta">
+                                {{ chatChannelType(chat) }}
                             </div>
                         </div>
-                    </a>
+                    </button>
                 </li>
             </ul>
-        </div>
+        </section>
     </div>
 </template>
