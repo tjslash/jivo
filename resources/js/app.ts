@@ -2,6 +2,11 @@ import { createApp } from 'vue';
 import ChatMessages from './components/ChatMessages.vue';
 import ChatSidebar from './components/ChatSidebar.vue';
 import ChatComposer from './components/ChatComposer.vue';
+import AccessRoles from './components/access/AccessRoles.vue';
+import AccessRoleCreate from './components/access/AccessRoleCreate.vue';
+import AccessRoleEdit from './components/access/AccessRoleEdit.vue';
+import AccessPermissions from './components/access/AccessPermissions.vue';
+import AccessUsers from './components/access/AccessUsers.vue';
 
 if (typeof document !== 'undefined') {
     const sidebar = document.querySelector<HTMLElement>('#chat-sidebar-app');
@@ -27,5 +32,54 @@ if (typeof document !== 'undefined') {
             apiUrlTemplate: messages.dataset.apiUrl,
             retryUrlTemplate: messages.dataset.retryUrl ?? '',
         }).mount(messages);
+    }
+
+    const accessRoles =
+        document.querySelector<HTMLElement>('#access-roles-app');
+
+    if (accessRoles?.dataset.csrfToken) {
+        createApp(AccessRoles, {
+            csrfToken: accessRoles.dataset.csrfToken,
+        }).mount(accessRoles);
+    }
+
+    const accessRoleCreate = document.querySelector<HTMLElement>(
+        '#access-role-create-app',
+    );
+
+    if (accessRoleCreate?.dataset.csrfToken) {
+        createApp(AccessRoleCreate, {
+            csrfToken: accessRoleCreate.dataset.csrfToken,
+        }).mount(accessRoleCreate);
+    }
+
+    const accessRoleEdit = document.querySelector<HTMLElement>(
+        '#access-role-edit-app',
+    );
+
+    if (accessRoleEdit?.dataset.csrfToken && accessRoleEdit.dataset.roleId) {
+        createApp(AccessRoleEdit, {
+            csrfToken: accessRoleEdit.dataset.csrfToken,
+            roleId: accessRoleEdit.dataset.roleId,
+        }).mount(accessRoleEdit);
+    }
+
+    const accessPermissions = document.querySelector<HTMLElement>(
+        '#access-permissions-app',
+    );
+
+    if (accessPermissions?.dataset.csrfToken) {
+        createApp(AccessPermissions, {
+            csrfToken: accessPermissions.dataset.csrfToken,
+        }).mount(accessPermissions);
+    }
+
+    const accessUsers =
+        document.querySelector<HTMLElement>('#access-users-app');
+
+    if (accessUsers?.dataset.csrfToken) {
+        createApp(AccessUsers, {
+            csrfToken: accessUsers.dataset.csrfToken,
+        }).mount(accessUsers);
     }
 }

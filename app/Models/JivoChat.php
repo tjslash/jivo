@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $jivo_chat_id
  * @property string $jivo_client_id
  * @property int $client_id
+ * @property int|null $assigned_user_id
+ * @property int|null $department_id
  * @property string $channel_id
  * @property string $channel_type
  * @property string $url
@@ -26,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['jivo_chat_id', 'jivo_client_id', 'client_id', 'channel_id', 'channel_type', 'url', 'status', 'accepted_at', 'finished_at', 'meta'])]
+#[Fillable(['jivo_chat_id', 'jivo_client_id', 'client_id', 'assigned_user_id', 'department_id', 'channel_id', 'channel_type', 'url', 'status', 'accepted_at', 'finished_at', 'meta'])]
 class JivoChat extends Model
 {
     /** @use HasFactory<JivoChatFactory> */
@@ -40,6 +42,8 @@ class JivoChat extends Model
     protected $casts = [
         'jivo_chat_id' => 'integer',
         'client_id' => 'integer',
+        'assigned_user_id' => 'integer',
+        'department_id' => 'integer',
         'meta' => 'array',
         'accepted_at' => 'datetime',
         'finished_at' => 'datetime',
@@ -53,6 +57,26 @@ class JivoChat extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(JivoClient::class, 'client_id', 'id');
+    }
+
+    /**
+     * Возвращает назначенного менеджера.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function assignedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_user_id');
+    }
+
+    /**
+     * Возвращает отдел, которому принадлежит чат.
+     *
+     * @return BelongsTo<Department, $this>
+     */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
     }
 
     /**

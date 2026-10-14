@@ -7,10 +7,13 @@
             🔔 3
         </button>
         <button class="icon-btn" title="Сменить роль (демо)" onclick="switchRole()">
-            👤 Роль
+            👤 {{ auth()->user()->getRoleNames()?->first() }}
         </button>
-        <button class="icon-btn" onclick="logout()">
-            Выйти
-        </button>
+        <form id="logout-form" action="{{ route('logout') }}" method="POST">
+            @csrf
+            <button type="submit" class="icon-btn" href="{{ route('logout') }}">
+                Выйти
+            </button>
+        </form>
     </div>
 </div>

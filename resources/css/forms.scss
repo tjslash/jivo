@@ -1,5 +1,14 @@
 @use './colors' as colors;
 
+select,
+input {
+    border: 1px solid colors.$border;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+    background: colors.$white;
+}
+
 .filters {
     display: flex;
     gap: 10px;

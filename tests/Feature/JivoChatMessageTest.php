@@ -8,7 +8,10 @@ use App\Listeners\ProcessJivoChatMessage;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
+use App\Models\User;
 use App\Services\Jivo\JivoChatProcessor;
+use App\Support\AccessControl;
+use Database\Seeders\AccessControlSeeder;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -370,6 +373,11 @@ it('rejects an empty API chat message', function () {
 });
 
 it('returns the chat list with client data', function () {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
     $onlineClient = JivoClient::create([
         'jivo_client_id' => 'client-online',
         'name' => 'Иван Петров',
@@ -420,6 +428,11 @@ it('returns the chat list with client data', function () {
 });
 
 it('returns messages for a selected chat in chronological order', function () {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
     $chat = JivoChat::create([
         'jivo_chat_id' => 102,
         'jivo_client_id' => 'client-102',

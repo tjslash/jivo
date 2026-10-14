@@ -1,12 +1,14 @@
 @charset "UTF-8";
 @use './colors' as colors;
-@use './login';
 @use './buttons';
 @use './layout';
 @use './dashboard';
 @use './chat';
 @use './forms';
 @use './modal';
+// pages
+@use './login';
+@use './access';
 
 * {
     box-sizing: border-box;

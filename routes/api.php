@@ -5,9 +5,14 @@ use App\Http\Controllers\Api\V1\JivoController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::get('chats', [ChatController::class, 'index'])->name('api.v1.chats.index');
-    Route::get('chats/{chat}/messages', [ChatController::class, 'messages'])
-        ->name('api.v1.chats.messages');
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('chats', [ChatController::class, 'index'])
+            ->middleware('can:viewAny,App\Models\JivoChat')
+            ->name('api.v1.chats.index');
+        Route::get('chats/{chat}/messages', [ChatController::class, 'messages'])
+            ->middleware('can:view,chat')
+            ->name('api.v1.chats.messages');
+    });
 
     Route::prefix('jivo')->controller(JivoController::class)->group(function () {
         Route::post('webhook/{provider_id?}/{bot_token?}', 'handle');

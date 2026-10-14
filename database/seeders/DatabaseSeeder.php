@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call([
+            AccessControlSeeder::class,
             JivoClientSeeder::class,
             DepartmentSeeder::class,
             JivoChatSeeder::class,

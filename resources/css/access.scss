@@ -1,0 +1,86 @@
+@use './colors' as colors;
+.access-control {
+    display: grid;
+    gap: 16px;
+}
+.access-pages,
+.access-heading,
+.access-actions,
+.access-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.access-pages a {
+    padding: 8px 12px;
+    border: 1px solid colors.$border;
+    border-radius: 6px;
+    color: inherit;
+}
+.access-pages a[aria-current='page'] {
+    border-color: colors.$primary-dark;
+    color: colors.$primary;
+    font-weight: 600;
+}
+.access-heading {
+    justify-content: space-between;
+}
+.access-heading h2 {
+    margin: 0;
+}
+.access-filter {
+    display: grid;
+    gap: 6px;
+    min-width: min(100%, 280px);
+}
+.access-role-form,
+.access-control .body {
+    display: grid;
+    gap: 16px;
+}
+.access-permission-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 8px 16px;
+    border: 1px solid colors.$border;
+    padding: 14px;
+}
+.access-permission-option,
+.access-permission-option span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    .span-grid {
+        display: grid;
+    }
+}
+.access-permission-option small {
+    color: colors.$muted;
+    font-size: 12px;
+}
+.access-table-wrap {
+    overflow-x: auto;
+}
+.access-sort {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+.access-message {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    &.access-message-error {
+        color: colors.$danger;
+        background: colors.$border;
+    }
+    &.access-message-success {
+        color: colors.$success;
+        background: colors.$success-light;
+    }
+}
