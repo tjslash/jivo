@@ -36,6 +36,7 @@
         "@vitejs/plugin-vue": "^6.0.9",
         "concurrently": "^10.0.3",
         "fontaine": "^0.8.2",
+        "sass-embedded": "^1.105.1",
         "typescript": "^5.2.2",
         "vite": "^8.0.0",
         "vite-plus": "0.3.0",

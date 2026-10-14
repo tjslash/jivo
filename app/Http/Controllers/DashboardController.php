@@ -9,6 +9,11 @@ class DashboardController extends Controller
 {
     public function dashboard(Request $request): View
     {
-        return view('dashboard');
+        return view('login');
+    }
+
+    public function login(Request $request): View
+    {
+        return view('login');
     }
 }

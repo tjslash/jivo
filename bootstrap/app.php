@@ -18,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // Для возвратной формы CRM вместо CSRF-токена проверяется одноразовый session state.
+        $middleware->validateCsrfTokens(except: ['auth/crm/callback']);
 
         $middleware->web(append: [
             HandleAppearance::class,
