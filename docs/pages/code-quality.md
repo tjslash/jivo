@@ -88,4 +88,4 @@ php artisan test tests/Feature/AccessControlTest.php
 composer test
 ```
 
-Команда CI `composer ci:check` дополнительно запускает frontend-проверки (`npm run check`, `npm run types:check`) и вызывает `composer test`. GitHub Actions выполняет её при push в ветку `master` и при открытии pull request. Перед созданием коммита рекомендуется выполнить те же проверки локально и изучить результат каждой из них.
+Команда CI `composer ci:check` дополнительно запускает frontend-проверки (`npm run check`, `npm run types:check`) и вызывает `composer test`. Для сбора покрытия в GitHub Actions PHP настраивается с драйвером PCOV. Проверки выполняются при push в ветку `master` и при открытии pull request. Перед созданием коммита рекомендуется выполнить те же проверки локально и изучить результат каждой из них.
