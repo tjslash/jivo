@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessControlController;
 use App\Http\Controllers\Auth\CrmAuthenticationController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,9 @@ Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:mana
         Route::put('{user}/role', [AccessControlController::class, 'assignUserRole'])->name('users.role');
     });
 });
+Route::prefix('chat')->name('chat.')->middleware(['auth', 'can:chats.view.own'])->group(function (): void {
+    Route::get('', [ChatController::class, 'index'])->name('index');
+});
 
 Route::get('auth/crm', [CrmAuthenticationController::class, 'start'])->name('auth.crm.start');
 Route::post('auth/crm/callback', [CrmAuthenticationController::class, 'callback'])
@@ -58,3 +62,7 @@ Route::get('opcache-reset', function () {
         return response()->json(['message' => 'OPcache is not enabled.'], 400);
     }
 })->name('opcache.reset');
+
+Route::get('test', function () {
+    return view('test');
+})->name('test');
