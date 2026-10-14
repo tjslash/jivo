@@ -1,3 +1,5 @@
+@use './colors' as colors;
+
 .login-screen {
     min-height: 100vh;
     display: flex;
@@ -18,7 +20,7 @@
             margin-bottom: 6px;
         }
         p {
-            color: var(--muted);
+            color: colors.$muted;
             font-size: 13px;
             margin: 6px 0 22px;
         }

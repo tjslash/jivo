@@ -9,7 +9,7 @@
     font-size: 13px;
     color: colors.$text;
     &:hover {
-        background: colors.$border;
+        background: #f8fafc;
     }
     &.primary {
         background: colors.$primary;
@@ -21,7 +21,7 @@
     }
     &.danger {
         background: colors.$white;
-        border-color: colors.$border;
+        border-color: #fecaca;
         color: colors.$danger;
     }
     &.small {
