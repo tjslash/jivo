@@ -21,6 +21,7 @@
         "spatie/laravel-permission": "^8.3"
     },
     "require-dev": {
+        "driftingly/rector-laravel": "^2.6",
         "fakerphp/faker": "^1.24",
         "larastan/larastan": "^3.9",
         "laravel/boost": "^2.2",
@@ -97,6 +98,24 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "larastan": [
+            "./vendor/bin/phpstan analyse"
+        ],
+        "larastan:fix": [
+            "./vendor/bin/phpstan analyse --fix"
+        ],
+        "rector": [
+            "./vendor/bin/rector process --dry-run"
+        ],
+        "rector:fix": [
+            "./vendor/bin/rector process"
+        ],
+        "codequality": [
+            "composer larastan",
+            "composer rector",
+            "npm run check",
+            "npm run types:check"
         ]
     },
     "extra": {

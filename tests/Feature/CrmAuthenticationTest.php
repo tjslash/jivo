@@ -6,7 +6,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'services.crm.authorization_url' => 'https://crm.example/oauth/authorize',
         'services.crm.token_validation_url' => 'https://crm.example/oauth/introspect',
@@ -15,13 +15,13 @@ beforeEach(function () {
     ]);
 });
 
-it('renders a CRM authentication link on the home page', function () {
+it('renders a CRM authentication link on the home page', function (): void {
     $this->get('/')
         ->assertSee('Войти через CRM')
         ->assertSee(route('auth.crm.start'));
 });
 
-it('redirects to CRM with a callback URL and a session-bound state', function () {
+it('redirects to CRM with a callback URL and a session-bound state', function (): void {
     $response = $this->get(route('auth.crm.start'));
     $query = [];
     parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
@@ -44,7 +44,7 @@ it('redirects to CRM with a callback URL and a session-bound state', function ()
     $response->assertSessionHas('crm_sso_state', $query['state']);
 });
 
-it('creates a user from CRM identity and establishes a session', function () {
+it('creates a user from CRM identity and establishes a session', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -92,7 +92,7 @@ it('creates a user from CRM identity and establishes a session', function () {
     expect(Hash::check('crm-one-time-token', $user->password))->toBeFalse();
 });
 
-it('updates the matching CRM user without replacing local availability status', function () {
+it('updates the matching CRM user without replacing local availability status', function (): void {
     $user = User::factory()->create([
         'joomla_user_id' => 502,
         'name' => 'Старое имя',
@@ -130,7 +130,7 @@ it('updates the matching CRM user without replacing local availability status', 
         ->and($user->status)->toBe(UserStatus::Pause);
 });
 
-it('does not duplicate the user on repeated CRM login', function () {
+it('does not duplicate the user on repeated CRM login', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -157,7 +157,7 @@ it('does not duplicate the user on repeated CRM login', function () {
     $this->assertAuthenticatedAs(User::query()->where('joomla_user_id', 503)->firstOrFail(), 'web');
 });
 
-it('rejects an invalid CRM token without creating a user', function () {
+it('rejects an invalid CRM token without creating a user', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -177,7 +177,7 @@ it('rejects an invalid CRM token without creating a user', function () {
     $this->assertGuest('web');
 });
 
-it('rejects a callback without a token before contacting CRM', function () {
+it('rejects a callback without a token before contacting CRM', function (): void {
     Http::preventStrayRequests();
     Http::fake();
 
@@ -192,7 +192,7 @@ it('rejects a callback without a token before contacting CRM', function () {
     Http::assertNothingSent();
 });
 
-it('rejects an expired CRM token without creating a user', function () {
+it('rejects an expired CRM token without creating a user', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -218,7 +218,7 @@ it('rejects an expired CRM token without creating a user', function () {
     $this->assertGuest('web');
 });
 
-it('rejects a callback with an invalid state before contacting CRM', function () {
+it('rejects a callback with an invalid state before contacting CRM', function (): void {
     Http::preventStrayRequests();
     Http::fake();
 
@@ -233,7 +233,7 @@ it('rejects a callback with an invalid state before contacting CRM', function ()
     Http::assertNothingSent();
 });
 
-it('shows an error when CRM cannot validate a token', function () {
+it('shows an error when CRM cannot validate a token', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([], 503),
@@ -251,7 +251,7 @@ it('shows an error when CRM cannot validate a token', function () {
     $this->assertGuest('web');
 });
 
-it('ends the authenticated session on logout', function () {
+it('ends the authenticated session on logout', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user, 'web')

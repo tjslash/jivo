@@ -1,7 +1,14 @@
 @charset "UTF-8";
 @use './colors' as colors;
-@use './login';
 @use './buttons';
+@use './layout';
+@use './dashboard';
+@use './chat';
+@use './forms';
+@use './modal';
+// pages
+@use './login';
+@use './access';
 
 * {
     box-sizing: border-box;
@@ -45,4 +52,37 @@ h2 {
     color: colors.$muted;
     font-size: 13px;
     margin-bottom: 18px;
+}
+.d-none {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .sidebar {
+        width: 70px;
+    }
+    .sidebar .brand span.txt,
+    .nav a span.txt,
+    .sidebar .user {
+        display: none;
+    }
+    .nav a {
+        justify-content: center;
+        padding: 12px;
+    }
+    .chat-wrap {
+        grid-template-columns: 1fr;
+    }
+    .chat-list {
+        max-height: 220px;
+    }
+}
+
+@media (max-width: 600px) {
+    .content {
+        padding: 14px;
+    }
+    .topbar {
+        padding: 10px 14px;
+    }
 }

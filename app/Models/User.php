@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
@@ -30,13 +33,14 @@ use Laravel\Fortify\PasskeyAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property-read Collection<int, Role> $roles
  */
 #[Fillable(['joomla_user_id', 'name', 'email', 'phone', 'position', 'avatar', 'status', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable;
 
     /**
      * Возвращает отделы, которыми руководит пользователь.
@@ -66,6 +70,16 @@ class User extends Authenticatable implements PasskeyUser
     public function notificationSettings(): HasMany
     {
         return $this->hasMany(NotificationSetting::class);
+    }
+
+    /**
+     * Возвращает чаты, назначенные пользователю.
+     *
+     * @return HasMany<JivoChat, $this>
+     */
+    public function assignedChats(): HasMany
+    {
+        return $this->hasMany(JivoChat::class, 'assigned_user_id');
     }
 
     /**

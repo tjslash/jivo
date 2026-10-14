@@ -14,7 +14,7 @@ use App\Models\NotificationSetting;
 use App\Models\NotificationTemplate;
 use App\Models\User;
 
-it('creates records for every model using its table schema', function () {
+it('creates records for every model using its table schema', function (): void {
     $models = [
         User::factory()->create(),
         JivoClient::factory()->create(),
@@ -32,7 +32,7 @@ it('creates records for every model using its table schema', function () {
     }
 });
 
-it('casts model enum attributes to their backed enum types', function () {
+it('casts model enum attributes to their backed enum types', function (): void {
     $user = User::factory()->create([
         'status' => UserStatus::Available,
     ]);
@@ -56,13 +56,13 @@ it('casts model enum attributes to their backed enum types', function () {
         ->and($message->refresh()->direction)->toBe(JivoMessageDirection::Incoming);
 });
 
-it('allows mass assignment for every schema field intended to be writable', function () {
+it('allows mass assignment for every schema field intended to be writable', function (): void {
     expect((new DistributionRule)->isFillable('priority'))->toBeTrue()
         ->and((new JivoAttachment)->isFillable('mime_type'))->toBeTrue()
         ->and((new JivoAttachment)->isFillable('mimi_type'))->toBeFalse();
 });
 
-it('exposes relationships defined by model foreign keys and pivot tables', function () {
+it('exposes relationships defined by model foreign keys and pivot tables', function (): void {
     $leader = User::factory()->create();
     $member = User::factory()->create();
     $department = Department::factory()->for($leader, 'rop')->create();

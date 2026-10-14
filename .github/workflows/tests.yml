@@ -36,3 +36,10 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      - name: Run Larastan
+        run: composer larastan
+
+      - name: Run Rector
+        run: composer rector
+

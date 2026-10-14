@@ -57,6 +57,16 @@ class Department extends Model
     }
 
     /**
+     * Возвращает чаты отдела.
+     *
+     * @return HasMany<JivoChat, $this>
+     */
+    public function chats(): HasMany
+    {
+        return $this->hasMany(JivoChat::class);
+    }
+
+    /**
      * Приведение значений атрибутов к определённым типам.
      *
      * @return array<string, string>

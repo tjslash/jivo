@@ -1,0 +1,43 @@
+@use './colors' as colors;
+
+.modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+
+    &.active {
+        display: flex;
+    }
+}
+
+.modal {
+    background: colors.$white;
+    border-radius: 14px;
+    max-width: 460px;
+    width: 100%;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+
+    .head {
+        padding: 14px 18px;
+        border-bottom: 1px solid colors.$border;
+        font-weight: 600;
+    }
+
+    .body {
+        padding: 16px 18px;
+    }
+
+    .foot {
+        padding: 12px 18px;
+        border-top: 1px solid colors.$border;
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+}

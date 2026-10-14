@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'services.crm.token_validation_url' => 'https://crm.example/oauth/introspect',
         'services.crm.client_id' => 'jivo-client',
@@ -16,7 +16,7 @@ beforeEach(function () {
     ]);
 });
 
-it('returns CRM identity only for an active unexpired token', function () {
+it('returns CRM identity only for an active unexpired token', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -43,7 +43,7 @@ it('returns CRM identity only for an active unexpired token', function () {
         && $request->hasHeader('Authorization', 'Basic '.base64_encode('jivo-client:jivo-secret')));
 });
 
-it('returns no identity for a CRM response marked inactive', function () {
+it('returns no identity for a CRM response marked inactive', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -54,7 +54,7 @@ it('returns no identity for a CRM response marked inactive', function () {
     expect((new CrmTokenAuthenticator)->authenticate('inactive-token'))->toBeNull();
 });
 
-it('returns no identity when the CRM token expiration has passed', function () {
+it('returns no identity when the CRM token expiration has passed', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -71,7 +71,7 @@ it('returns no identity when the CRM token expiration has passed', function () {
     expect((new CrmTokenAuthenticator)->authenticate('expired-token'))->toBeNull();
 });
 
-it('rejects a malformed successful CRM response', function () {
+it('rejects a malformed successful CRM response', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([
@@ -85,7 +85,7 @@ it('rejects a malformed successful CRM response', function () {
         ->toThrow(CrmAuthenticationException::class);
 });
 
-it('rejects an unsuccessful CRM validation response', function () {
+it('rejects an unsuccessful CRM validation response', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'https://crm.example/oauth/introspect' => Http::response([], 503),

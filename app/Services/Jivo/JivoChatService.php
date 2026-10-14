@@ -5,6 +5,8 @@ namespace App\Services\Jivo;
 use App\Enums\JivoMessageDirection;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
+use App\Models\User;
+use App\Policies\ChatPolicy;
 use Illuminate\Support\Collection;
 
 /**
@@ -12,17 +14,24 @@ use Illuminate\Support\Collection;
  */
 class JivoChatService
 {
+    public function __construct(
+        private readonly ChatPolicy $chatPolicy,
+    ) {}
+
     /**
      * Возвращает последние чаты вместе с краткими данными клиентов.
      *
-     * @return Collection<int, array{id: int, jivo_chat_id: int, status: string, url: string, channel_id: string, channel_type: string, accepted_at: string|null, finished_at: string|null, updated_at: string|null, client: array{name: string, description: string, has_contacts: bool}|null}> Список чатов для API.
+     * @param  User  $user  Пользователь, от имени которого выполняется запрос.
+     * @return Collection<int, array{id: int, jivo_chat_id: int, assigned_user_id: int|null, department_id: int|null, status: string, url: string, channel_id: string, channel_type: string, accepted_at: string|null, finished_at: string|null, updated_at: string|null, client: array{name: string, description: string, has_contacts: bool}|null}> Список разрешённых чатов.
      */
-    public function getLatestChats(): Collection
+    public function getLatestChats(User $user): Collection
     {
-        return JivoChat::query()
+        return $this->chatPolicy->scopeFor($user, JivoChat::query())
             ->select([
                 'id',
                 'jivo_chat_id',
+                'assigned_user_id',
+                'department_id',
                 'jivo_client_id',
                 'client_id',
                 'channel_id',
@@ -41,6 +50,8 @@ class JivoChatService
             ->map(fn (JivoChat $chat): array => [
                 'id' => $chat->id,
                 'jivo_chat_id' => $chat->jivo_chat_id,
+                'assigned_user_id' => $chat->assigned_user_id,
+                'department_id' => $chat->department_id,
                 'status' => $chat->status,
                 'url' => $chat->url,
                 'channel_id' => $chat->channel_id,

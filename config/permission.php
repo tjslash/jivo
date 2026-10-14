@@ -6,6 +6,8 @@ use Spatie\Permission\Models\Role;
 
 return [
 
+    'bootstrap_admin_email' => env('ACCESS_BOOTSTRAP_ADMIN_EMAIL'),
+
     'models' => [
 
         /*

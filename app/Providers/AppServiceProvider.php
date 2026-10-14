@@ -2,9 +2,20 @@
 
 namespace App\Providers;
 
+use App\Models\Department;
+use App\Models\JivoChat;
+use App\Models\User;
+use App\Policies\AuditLogPolicy;
+use App\Policies\ChatPolicy;
+use App\Policies\DepartmentPolicy;
+use App\Policies\SettingsPolicy;
+use App\Policies\StatisticsPolicy;
+use App\Policies\UserPolicy;
+use App\Support\AccessControl;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -24,6 +35,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        Gate::policy(JivoChat::class, ChatPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Department::class, DepartmentPolicy::class);
+
+        Gate::define('view-settings', fn (User $user): bool => app(SettingsPolicy::class)->view($user));
+        Gate::define('manage-settings', fn (User $user): bool => app(SettingsPolicy::class)->update($user));
+        Gate::define('view-audit-logs', fn (User $user): bool => app(AuditLogPolicy::class)->viewAny($user));
+        Gate::define('view-statistics', fn (User $user): bool => app(StatisticsPolicy::class)->viewAny($user));
+        Gate::define('manage-access', fn (User $user): bool => AccessControl::hasPermission($user, 'access.manage'));
     }
 
     /**

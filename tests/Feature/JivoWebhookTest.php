@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-it('returns ok for a Jivo webhook and dispatches the processing event', function () {
+it('returns ok for a Jivo webhook and dispatches the processing event', function (): void {
     Event::fake();
 
     $payload = [
@@ -65,7 +65,7 @@ it('returns ok for a Jivo webhook and dispatches the processing event', function
     );
 });
 
-it('does not duplicate a chat when a Jivo message webhook is delivered repeatedly', function () {
+it('does not duplicate a chat when a Jivo message webhook is delivered repeatedly', function (): void {
     $payload = [
         'event' => 'CLIENT_MESSAGE',
         'chat_id' => 22115,
@@ -89,7 +89,7 @@ it('does not duplicate a chat when a Jivo message webhook is delivered repeatedl
         ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
 });
 
-it('stores one message when Jivo delivers one message webhook', function () {
+it('stores one message when Jivo delivers one message webhook', function (): void {
     config(['queue.default' => 'sync']);
     Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
 
@@ -143,7 +143,7 @@ it('stores one message when Jivo delivers one message webhook', function () {
         ->and($chat->client->is($client))->toBeTrue();
 });
 
-it('allows one Jivo client to have multiple chats', function () {
+it('allows one Jivo client to have multiple chats', function (): void {
     $processor = app(JivoWebhookProcessor::class);
 
     foreach ([22127, 22126] as $jivoChatId) {
@@ -168,7 +168,7 @@ it('allows one Jivo client to have multiple chats', function () {
         ->and($client->chats()->pluck('jivo_client_id')->unique()->all())->toBe(['shared-client']);
 });
 
-it('saves a chat when the message webhook contains a long page URL', function () {
+it('saves a chat when the message webhook contains a long page URL', function (): void {
     $pageUrl = 'https://example.com/catalog/product?'.http_build_query([
         'utm_term' => Str::random(280),
         'yclid' => Str::random(180),

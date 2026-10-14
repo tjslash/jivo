@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\JivoChat;
+use App\Models\User;
 use App\Services\Jivo\JivoChatService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
 /**
@@ -23,11 +25,17 @@ class ChatController extends Controller
 
     /**
      * Возвращает последние чаты вместе с данными клиентов.
+     *
+     * @param  Request  $request  HTTP-запрос.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
         return response()->json([
-            'data' => $this->chatService->getLatestChats(),
+            'data' => $this->chatService->getLatestChats($user),
         ]);
     }
 
