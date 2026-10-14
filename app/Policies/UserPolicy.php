@@ -9,9 +9,8 @@ class UserPolicy
 {
     /**
      * Проверяет, может ли пользователь просматривать список пользователей.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function viewAny(User $user): bool
     {
@@ -24,10 +23,9 @@ class UserPolicy
 
     /**
      * Проверяет доступ пользователя к профилю другого пользователя.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  User  $target  Пользователь, к профилю которого проверяется доступ.
-     * @return bool
      */
     public function view(User $user, User $target): bool
     {
@@ -47,9 +45,8 @@ class UserPolicy
 
     /**
      * Проверяет право создания пользователя.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function create(User $user): bool
     {
@@ -58,10 +55,9 @@ class UserPolicy
 
     /**
      * Проверяет право изменения профиля пользователя.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  User  $target  Пользователь, профиль которого проверяется на изменение
-     * @return bool
      */
     public function update(User $user, User $target): bool
     {
@@ -81,10 +77,9 @@ class UserPolicy
 
     /**
      * Проверяет право удаления пользователя.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  User  $target  Пользователь, профиль которого проверяется на удаление
-     * @return bool
      */
     public function delete(User $user, User $target): bool
     {

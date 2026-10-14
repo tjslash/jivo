@@ -84,7 +84,6 @@ final class AccessControl
      *
      * @param  User  $user  Пользователь, у которого проверяются разрешения.
      * @param  list<string>  $permissions  Проверяемые разрешения.
-     * @return bool
      */
     public static function hasAnyPermission(User $user, array $permissions): bool
     {
@@ -96,10 +95,9 @@ final class AccessControl
 
     /**
      * Проверяет наличие у пользователя конкретного разрешения.
-     * 
-     * @param User $user Пользователь, у которого проверяется разрешение.
-     * @param string $permission Название разрешения для проверки.
-     * @return bool
+     *
+     * @param  User  $user  Пользователь, у которого проверяется разрешение.
+     * @param  string  $permission  Название разрешения для проверки.
      */
     public static function hasPermission(User $user, string $permission): bool
     {

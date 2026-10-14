@@ -12,9 +12,8 @@ class ChatPolicy
 {
     /**
      * Проверяет, может ли пользователь просматривать список чатов.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется доступ.
-     * @return bool
      */
     public function viewAny(User $user): bool
     {
@@ -27,10 +26,9 @@ class ChatPolicy
 
     /**
      * Проверяет доступ пользователя к указанному чату.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется доступ.
      * @param  JivoChat  $chat  Чат, к которому проверяется доступ.
-     * @return bool|Response
      */
     public function view(User $user, JivoChat $chat): bool|Response
     {

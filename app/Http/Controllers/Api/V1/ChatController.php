@@ -25,9 +25,8 @@ class ChatController extends Controller
 
     /**
      * Возвращает последние чаты вместе с данными клиентов.
-     * 
+     *
      * @param  Request  $request  HTTP-запрос.
-     * @return JsonResponse
      */
     public function index(Request $request): JsonResponse
     {
@@ -44,7 +43,6 @@ class ChatController extends Controller
      * Возвращает сообщения указанного чата.
      *
      * @param  JivoChat  $chat  Чат, сообщения которого запрашиваются.
-     * @return JsonResponse
      */
     public function messages(JivoChat $chat): JsonResponse
     {

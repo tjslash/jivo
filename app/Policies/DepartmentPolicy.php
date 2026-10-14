@@ -12,7 +12,6 @@ class DepartmentPolicy
      * Проверяет право просмотра списка отделов.
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function viewAny(User $user): bool
     {
@@ -27,7 +26,6 @@ class DepartmentPolicy
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  Department  $department  Отдел, информацию о котором проверяется.
-     * @return bool
      */
     public function view(User $user, Department $department): bool
     {
@@ -39,7 +37,6 @@ class DepartmentPolicy
      * Проверяет право создания отдела.
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function create(User $user): bool
     {
@@ -51,7 +48,6 @@ class DepartmentPolicy
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  Department  $department  Отдел, информацию о котором проверяется.
-     * @return bool
      */
     public function update(User $user, Department $department): bool
     {
@@ -64,7 +60,6 @@ class DepartmentPolicy
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  Department  $department  Отдел, информацию о котором проверяется.
-     * @return bool
      */
     public function delete(User $user, Department $department): bool
     {
@@ -76,7 +71,6 @@ class DepartmentPolicy
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  Department  $department  Отдел, информацию о котором проверяется.
-     * @return bool
      */
     public function restore(User $user, Department $department): bool
     {
@@ -88,7 +82,6 @@ class DepartmentPolicy
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  Department  $department  Отдел, информацию о котором проверяется.
-     * @return bool
      */
     public function forceDelete(User $user, Department $department): bool
     {

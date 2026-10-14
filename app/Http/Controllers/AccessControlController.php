@@ -19,8 +19,6 @@ class AccessControlController extends Controller
 {
     /**
      * Отображает список ролей.
-     *
-     * @return View
      */
     public function roles(): View
     {
@@ -29,8 +27,6 @@ class AccessControlController extends Controller
 
     /**
      * Отображает форму создания роли.
-     *
-     * @return View
      */
     public function createRole(): View
     {
@@ -41,7 +37,6 @@ class AccessControlController extends Controller
      * Отображает форму изменения роли.
      *
      * @param  Role  $role  Роль, которую требуется изменить.
-     * @return View
      */
     public function editRole(Role $role): View
     {
@@ -53,8 +48,6 @@ class AccessControlController extends Controller
 
     /**
      * Отображает список разрешений.
-     *
-     * @return View
      */
     public function permissions(): View
     {
@@ -63,8 +56,6 @@ class AccessControlController extends Controller
 
     /**
      * Отображает список сотрудников.
-     *
-     * @return View
      */
     public function users(): View
     {
@@ -73,8 +64,6 @@ class AccessControlController extends Controller
 
     /**
      * Возвращает роли со связанными разрешениями.
-     *
-     * @return JsonResponse
      */
     public function rolesData(): JsonResponse
     {
@@ -97,7 +86,6 @@ class AccessControlController extends Controller
      * Возвращает роль и разрешения для формы создания или редактирования.
      *
      * @param  Role  $role  Роль, данные которой необходимо получить.
-     * @return JsonResponse
      */
     public function roleData(Role $role): JsonResponse
     {
@@ -117,8 +105,6 @@ class AccessControlController extends Controller
 
     /**
      * Возвращает список разрешений.
-     *
-     * @return JsonResponse
      */
     public function permissionsData(): JsonResponse
     {
@@ -127,8 +113,6 @@ class AccessControlController extends Controller
 
     /**
      * Возвращает сотрудников с назначенными ролями.
-     *
-     * @return JsonResponse
      */
     public function usersData(): JsonResponse
     {
@@ -156,7 +140,6 @@ class AccessControlController extends Controller
      * Создаёт роль и связывает её с выбранными разрешениями.
      *
      * @param  StoreRoleRequest  $request  Проверенные данные создаваемой роли.
-     * @return JsonResponse
      */
     public function storeRole(StoreRoleRequest $request): JsonResponse
     {
@@ -183,7 +166,6 @@ class AccessControlController extends Controller
      *
      * @param  UpdateRoleRequest  $request  Проверенные данные роли.
      * @param  Role  $role  Роль, которую необходимо обновить.
-     * @return JsonResponse
      */
     public function updateRole(UpdateRoleRequest $request, Role $role): JsonResponse
     {
@@ -218,7 +200,6 @@ class AccessControlController extends Controller
      * Удаляет незащищённую роль, если она не назначена пользователям.
      *
      * @param  Role  $role  Роль, которую требуется удалить.
-     * @return JsonResponse
      */
     public function destroyRole(Role $role): JsonResponse
     {
@@ -235,7 +216,6 @@ class AccessControlController extends Controller
      * Создаёт разрешение для последующего назначения ролям.
      *
      * @param  StorePermissionRequest  $request  Проверенные данные создаваемого разрешения.
-     * @return JsonResponse
      */
     public function storePermission(StorePermissionRequest $request): JsonResponse
     {
@@ -257,7 +237,6 @@ class AccessControlController extends Controller
      * Удаляет разрешение, если оно не управляет самим доступом.
      *
      * @param  Permission  $permission  Разрешение, которое требуется удалить.
-     * @return JsonResponse
      */
     public function destroyPermission(Permission $permission): JsonResponse
     {
@@ -278,7 +257,6 @@ class AccessControlController extends Controller
      *
      * @param  AssignUserRoleRequest  $request  Проверенный идентификатор назначаемой роли.
      * @param  User  $user  Сотрудник, которому назначается роль.
-     * @return JsonResponse
      */
     public function assignUserRole(AssignUserRoleRequest $request, User $user): JsonResponse
     {
@@ -298,8 +276,6 @@ class AccessControlController extends Controller
 
     /**
      * Формирует список разрешений с системными описаниями.
-     *
-     * @return Collection
      */
     private function permissionList(): Collection
     {
@@ -324,7 +300,6 @@ class AccessControlController extends Controller
      * Возвращает описание разрешения по его имени.
      *
      * @param  string  $name  Системное имя разрешения.
-     * @return string|null
      */
     private function permissionDescription(string $name): ?string
     {

@@ -9,9 +9,8 @@ class SettingsPolicy
 {
     /**
      * Проверяет право просмотра настроек.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function view(User $user): bool
     {
@@ -24,9 +23,8 @@ class SettingsPolicy
 
     /**
      * Проверяет право изменения настроек.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function update(User $user): bool
     {

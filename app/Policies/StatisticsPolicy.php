@@ -9,9 +9,8 @@ class StatisticsPolicy
 {
     /**
      * Проверяет право просмотра доступной пользователю статистики.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function viewAny(User $user): bool
     {
@@ -24,11 +23,9 @@ class StatisticsPolicy
 
     /**
      * Проверяет право просмотра показателей владельца и отдела.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  int|null  $ownerId  Идентификатор владельца показателей (может быть null).
-     * @param  int|null  $departmentId
-     * @return bool
      */
     public function view(User $user, ?int $ownerId, ?int $departmentId): bool
     {

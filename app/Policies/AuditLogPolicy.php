@@ -9,9 +9,8 @@ class AuditLogPolicy
 {
     /**
      * Проверяет право просмотра журнала действий.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
-     * @return bool
      */
     public function viewAny(User $user): bool
     {
@@ -24,10 +23,9 @@ class AuditLogPolicy
 
     /**
      * Проверяет доступ к записи журнала по владельцу и отделу.
-     * 
+     *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  int|null  $ownerId  Идентификатор владельца записи журнала (может быть null).
-     * @param  int|null  $departmentId
      */
     public function view(User $user, ?int $ownerId, ?int $departmentId): bool
     {
