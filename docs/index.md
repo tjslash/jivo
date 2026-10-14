@@ -38,6 +38,10 @@
 
 https://itblag.github.io/jivo/technical-specifications.html
 
+## 📚 Документация
+
+- [Авторизация через CRM itblag.ru](pages/oauth.md) — схема входа, контракт обмена токеном, настройки и диагностика.
+
 ## 📚 Прототип
 
 https://itblag.github.io/jivo/prototype.html
