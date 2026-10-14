@@ -276,6 +276,8 @@ class AccessControlController extends Controller
 
     /**
      * Формирует список разрешений с системными описаниями.
+     *
+     * @return Collection<int, array{id: int, name: string, description: string|null, is_system: bool}>
      */
     private function permissionList(): Collection
     {

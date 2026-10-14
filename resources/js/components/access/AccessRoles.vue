@@ -72,7 +72,7 @@ async function deleteRole(role: Role): Promise<void> {
     try {
         await requestAccess(
             props.csrfToken,
-            destroyRoleRoute.url({ role: String(role.id) }),
+            destroyRoleRoute.url({ role: role.id }),
             'DELETE',
         );
         successMessage.value = 'Роль удалена.';
@@ -162,7 +162,7 @@ onMounted(() => {
                                         class="btn small"
                                         :href="
                                             editRoleRoute.url({
-                                                role: String(role.id),
+                                                role: role.id,
                                             })
                                         "
                                     >

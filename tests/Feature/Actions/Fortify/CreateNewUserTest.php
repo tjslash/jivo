@@ -3,7 +3,7 @@
 use App\Actions\Fortify\CreateNewUser;
 use Illuminate\Validation\ValidationException;
 
-it('creates a user with a validated and hashed password', function () {
+it('creates a user with a validated and hashed password', function (): void {
     $user = (new CreateNewUser)->create([
         'name' => 'Иван Иванов',
         'email' => 'ivan@example.com',
@@ -22,7 +22,7 @@ it('creates a user with a validated and hashed password', function () {
     ]);
 });
 
-it('does not create a user when password confirmation is invalid', function () {
+it('does not create a user when password confirmation is invalid', function (): void {
     expect(fn () => (new CreateNewUser)->create([
         'name' => 'Иван Иванов',
         'email' => 'ivan@example.com',

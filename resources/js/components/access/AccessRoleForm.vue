@@ -35,7 +35,10 @@ async function loadForm(): Promise<void> {
             const result = await requestAccess<{
                 role: { name: string; permission_ids: number[] };
                 permissions: Permission[];
-            }>(props.csrfToken, roleDataRoute.url({ role: props.roleId }));
+            }>(
+                props.csrfToken,
+                roleDataRoute.url({ role: Number(props.roleId) }),
+            );
             form.name = result.role.name;
             form.permission_ids = result.role.permission_ids;
             permissions.value = result.permissions;
@@ -65,7 +68,7 @@ async function saveRole(): Promise<void> {
         if (props.roleId) {
             await requestAccess(
                 props.csrfToken,
-                roleUpdateRoute.url({ role: props.roleId }),
+                roleUpdateRoute.url({ role: Number(props.roleId) }),
                 'PATCH',
                 {
                     name: form.name,

@@ -3,7 +3,7 @@
 use App\Models\JivoMessage;
 use App\Models\User;
 
-it('seeds related sample data through the database seeder', function () {
+it('seeds related sample data through the database seeder', function (): void {
     $this->seed();
 
     $userId = User::query()->where('email', 'test@example.com')->value('id');

@@ -75,7 +75,7 @@ async function deletePermission(permission: Permission): Promise<void> {
     try {
         await requestAccess(
             props.csrfToken,
-            destroyPermissionRoute.url({ permission: String(permission.id) }),
+            destroyPermissionRoute.url({ permission: permission.id }),
             'DELETE',
         );
         successMessage.value = 'Разрешение удалено.';

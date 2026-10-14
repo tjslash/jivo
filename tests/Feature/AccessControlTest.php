@@ -8,16 +8,16 @@ use Database\Seeders\AccessControlSeeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->seed(AccessControlSeeder::class);
 });
 
-it('requires authentication to access the chat API', function () {
+it('requires authentication to access the chat API', function (): void {
     $this->getJson('/api/v1/chats')
         ->assertUnauthorized();
 });
 
-it('bootstraps the configured existing user as the initial administrator', function () {
+it('bootstraps the configured existing user as the initial administrator', function (): void {
     $administrator = User::factory()->create();
     config(['permission.bootstrap_admin_email' => $administrator->email]);
 
@@ -26,7 +26,7 @@ it('bootstraps the configured existing user as the initial administrator', funct
     expect($administrator->fresh()->hasRole(AccessControl::ADMINISTRATOR))->toBeTrue();
 });
 
-it('limits chat API results and message access by role scope', function () {
+it('limits chat API results and message access by role scope', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
 
@@ -83,7 +83,7 @@ it('limits chat API results and message access by role scope', function () {
         ->assertOk();
 });
 
-it('allows administrators to manage roles, permissions, and user assignments', function () {
+it('allows administrators to manage roles, permissions, and user assignments', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
     $manager = User::factory()->create();
@@ -136,7 +136,7 @@ it('allows administrators to manage roles, permissions, and user assignments', f
         ->assertUnprocessable();
 });
 
-it('provides separate role, permission, and employee pages and data endpoints', function () {
+it('provides separate role, permission, and employee pages and data endpoints', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
     $role = Role::findByName(AccessControl::MANAGER, 'web');
@@ -179,7 +179,7 @@ it('provides separate role, permission, and employee pages and data endpoints', 
         ]);
 });
 
-it('denies the role management screen to users without access.manage', function () {
+it('denies the role management screen to users without access.manage', function (): void {
     $manager = User::factory()->create();
     $manager->assignRole(AccessControl::MANAGER);
 
@@ -195,7 +195,7 @@ it('denies the role management screen to users without access.manage', function 
     $this->getJson(route('access.users.data'))->assertForbidden();
 });
 
-it('protects the administrator role and its access permission', function () {
+it('protects the administrator role and its access permission', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
     $role = Role::findByName(AccessControl::ADMINISTRATOR, 'web');

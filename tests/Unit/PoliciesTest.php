@@ -16,11 +16,11 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->seed(AccessControlSeeder::class);
 });
 
-it('applies chat visibility policies to each role', function () {
+it('applies chat visibility policies to each role', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
 
@@ -56,7 +56,7 @@ it('applies chat visibility policies to each role', function () {
         ->and($policy->scopeFor($administrator, JivoChat::query())->count())->toBe(3);
 });
 
-it('limits user and department policies to assigned departments', function () {
+it('limits user and department policies to assigned departments', function (): void {
     $salesManager = User::factory()->create();
     $salesManager->assignRole(AccessControl::SALES_MANAGER);
     $department = Department::factory()->create(['rop_id' => $salesManager->id]);
@@ -80,7 +80,7 @@ it('limits user and department policies to assigned departments', function () {
         ->and($departmentPolicy->view($manager, $department))->toBeFalse();
 });
 
-it('applies settings audit and statistics policies by permission scope', function () {
+it('applies settings audit and statistics policies by permission scope', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
 

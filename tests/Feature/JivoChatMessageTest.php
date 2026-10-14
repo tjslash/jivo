@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
-it('returns ok and dispatches an event for a valid Jivo chat message', function () {
+it('returns ok and dispatches an event for a valid Jivo chat message', function (): void {
     Event::fake();
 
     $payload = [
@@ -49,7 +49,7 @@ it('returns ok and dispatches an event for a valid Jivo chat message', function 
     );
 });
 
-it('rejects a Jivo chat message without a sender identifier', function () {
+it('rejects a Jivo chat message without a sender identifier', function (): void {
     Event::fake();
 
     $response = $this->postJson('/api/v1/jivo/chat/public-channel', [
@@ -67,7 +67,7 @@ it('rejects a Jivo chat message without a sender identifier', function () {
     Event::assertNotDispatched(JivoChatMessageReceived::class);
 });
 
-it('queues one processor for a received Jivo chat message', function () {
+it('queues one processor for a received Jivo chat message', function (): void {
     Queue::fake([CallQueuedListener::class]);
 
     $response = $this->postJson('/api/v1/jivo/chat/public-channel', [
@@ -89,7 +89,7 @@ it('queues one processor for a received Jivo chat message', function () {
     expect($queuedListeners)->toHaveCount(1);
 });
 
-it('stores an incoming Chat API message with external IDs and local foreign keys', function () {
+it('stores an incoming Chat API message with external IDs and local foreign keys', function (): void {
     Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
 
     app(JivoChatProcessor::class)->handle([
@@ -125,7 +125,7 @@ it('stores an incoming Chat API message with external IDs and local foreign keys
     );
 });
 
-it('returns ok and dispatches an event for an outgoing Jivo message', function () {
+it('returns ok and dispatches an event for an outgoing Jivo message', function (): void {
     Event::fake();
 
     $client = JivoClient::create([
@@ -164,7 +164,7 @@ it('returns ok and dispatches an event for an outgoing Jivo message', function (
     );
 });
 
-it('creates one outgoing message before dispatching the send event', function () {
+it('creates one outgoing message before dispatching the send event', function (): void {
     Event::fake();
 
     $chat = JivoChat::create([
@@ -191,7 +191,7 @@ it('creates one outgoing message before dispatching the send event', function ()
     );
 });
 
-it('sends one outgoing message to Jivo for one send request', function () {
+it('sends one outgoing message to Jivo for one send request', function (): void {
     config(['queue.default' => 'sync']);
     app()->detectEnvironment(static fn (): string => 'production');
 
@@ -232,7 +232,7 @@ it('sends one outgoing message to Jivo for one send request', function () {
     Http::assertSentCount(1);
 });
 
-it('saves an outgoing message as undelivered when Jivo rejects it', function () {
+it('saves an outgoing message as undelivered when Jivo rejects it', function (): void {
     app()->detectEnvironment(static fn (): string => 'production');
 
     $client = JivoClient::create([
@@ -268,7 +268,7 @@ it('saves an outgoing message as undelivered when Jivo rejects it', function () 
     Http::assertSentCount(1);
 });
 
-it('marks an outgoing message as delivered after successful Jivo response', function () {
+it('marks an outgoing message as delivered after successful Jivo response', function (): void {
     app()->detectEnvironment(static fn (): string => 'production');
 
     $client = JivoClient::create([
@@ -301,7 +301,7 @@ it('marks an outgoing message as delivered after successful Jivo response', func
     Http::assertSentCount(1);
 });
 
-it('dispatches a retry for an undelivered outgoing message', function () {
+it('dispatches a retry for an undelivered outgoing message', function (): void {
     Event::fake();
 
     $chat = JivoChat::create([
@@ -330,7 +330,7 @@ it('dispatches a retry for an undelivered outgoing message', function () {
     );
 });
 
-it('validates and dispatches an API message using the request payload', function () {
+it('validates and dispatches an API message using the request payload', function (): void {
     Event::fake();
 
     $chat = JivoChat::create([
@@ -356,7 +356,7 @@ it('validates and dispatches an API message using the request payload', function
     );
 });
 
-it('rejects an empty API chat message', function () {
+it('rejects an empty API chat message', function (): void {
     Event::fake();
 
     $chat = JivoChat::create([
@@ -372,7 +372,7 @@ it('rejects an empty API chat message', function () {
     Event::assertNotDispatched(JivoMessageSendRequested::class);
 });
 
-it('returns the chat list with client data', function () {
+it('returns the chat list with client data', function (): void {
     $this->seed(AccessControlSeeder::class);
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
@@ -427,7 +427,7 @@ it('returns the chat list with client data', function () {
         ]);
 });
 
-it('returns messages for a selected chat in chronological order', function () {
+it('returns messages for a selected chat in chronological order', function (): void {
     $this->seed(AccessControlSeeder::class);
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);

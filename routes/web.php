@@ -12,9 +12,9 @@ Route::get('/', [DashboardController::class, 'login'])->name('login');
 Route::get('/dashboard', [DashboardController::class, 'dashboard'])->name('dashboard')->middleware('auth');
 
 // Роли и права доступа
-Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:manage-access'])->group(function () {
+Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:manage-access'])->group(function (): void {
     Route::get('', [AccessControlController::class, 'roles'])->name('roles.index');
-    Route::prefix('roles')->group(function () {
+    Route::prefix('roles')->group(function (): void {
         Route::get('create', [AccessControlController::class, 'createRole'])->name('roles.create');
         Route::get('{role}/edit', [AccessControlController::class, 'editRole'])->name('roles.edit');
         Route::get('data', [AccessControlController::class, 'rolesData'])->name('roles.data');
@@ -23,13 +23,13 @@ Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:mana
         Route::patch('{role}', [AccessControlController::class, 'updateRole'])->name('roles.update');
         Route::delete('{role}', [AccessControlController::class, 'destroyRole'])->name('roles.destroy');
     });
-    Route::prefix('permissions')->group(function () {
+    Route::prefix('permissions')->group(function (): void {
         Route::get('', [AccessControlController::class, 'permissions'])->name('permissions.index');
         Route::get('data', [AccessControlController::class, 'permissionsData'])->name('permissions.data');
         Route::post('', [AccessControlController::class, 'storePermission'])->name('permissions.store');
         Route::delete('{permission}', [AccessControlController::class, 'destroyPermission'])->name('permissions.destroy');
     });
-    Route::prefix('users')->group(function () {
+    Route::prefix('users')->group(function (): void {
         Route::get('', [AccessControlController::class, 'users'])->name('users.index');
         Route::get('data', [AccessControlController::class, 'usersData'])->name('users.data');
         Route::put('{user}/role', [AccessControlController::class, 'assignUserRole'])->name('users.role');
