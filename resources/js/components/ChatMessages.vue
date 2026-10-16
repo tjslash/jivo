@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 
+type MessageStatus = 'sended' | 'delivered' | 'seen';
+
+const statusTitles: Record<MessageStatus, string> = {
+    sended: 'Отправлено',
+    delivered: 'Доставлено',
+    seen: 'Прочитано',
+};
+
 interface ChatMessage {
     id: number;
     type: string;
@@ -14,10 +22,16 @@ interface ChatMessage {
     latitude: string | null;
     longitude: string | null;
     direction: 'incoming' | 'outgoing';
-    delivered?: boolean | null;
+    status?: MessageStatus | null;
     sender_name: string | null;
     timestamp: number;
     pending?: boolean;
+}
+
+interface ChatMessageUnfinished {
+    sender_name: string | null;
+    text: string | null;
+    timestamp: number;
 }
 
 interface Chat {
@@ -36,10 +50,13 @@ const error = ref('');
 const retryingMessageId = ref<number | null>(null);
 const messagesRoot = ref<HTMLElement | null>(null);
 const messagesContainer = ref<HTMLElement | null>(null);
+const typing = ref(true);
+const messageUnfinished = ref<ChatMessageUnfinished | null>();
 let subscribedChannel: string | null = null;
 let echoClient: typeof import('../echo').default | null = null;
 let componentIsMounted = false;
 let messagesRequest = 0;
+let typingTimeout: number | null = null;
 
 async function scrollToLatestMessage(): Promise<void> {
     await nextTick();
@@ -55,6 +72,8 @@ function handleChatSelected(event: Event): void {
 
     selectedChatId.value = chat.id;
     messages.value = [];
+    typing.value = false;
+    messageUnfinished.value = null;
     subscribeToChat(chat.id);
     void loadMessages(chat.id, true);
 }
@@ -74,6 +93,16 @@ function subscribeToChat(chatId: number): void {
         .listen('.message.created', (message: ChatMessage) => {
             handleMessageReceived(
                 new CustomEvent('chat-message-received', {
+                    detail: message,
+                }),
+            );
+        })
+        .listen('.message.typing', () => {
+            handleMessageTyping(new CustomEvent('chat-message-typing'));
+        })
+        .listen('.message.unfinished', (message: ChatMessageUnfinished) => {
+            handleMessageunfinished(
+                new CustomEvent('chat-message-unfinished', {
                     detail: message,
                 }),
             );
@@ -101,7 +130,7 @@ function handleMessageSending(event: Event): void {
         latitude: null,
         longitude: null,
         direction: 'outgoing',
-        delivered: false,
+        status: 'sended',
         sender_name: null,
         timestamp: Math.floor(Date.now() / 1000),
         pending: true,
@@ -155,7 +184,8 @@ function handleMessageReceived(event: Event): void {
             messages.value.push(message);
             void scrollToLatestMessage();
         }
-
+        typing.value = false;
+        messageUnfinished.value = null;
         return;
     }
 
@@ -163,6 +193,29 @@ function handleMessageReceived(event: Event): void {
         item.id === message.id ? message : item,
     );
     void scrollToLatestMessage();
+}
+
+function handleMessageunfinished(event: Event): void {
+    const message = (event as CustomEvent<ChatMessageUnfinished>).detail;
+
+    if (selectedChatId.value) {
+        messageUnfinished.value = message;
+    }
+    typing.value = false;
+    void scrollToLatestMessage();
+}
+
+function handleMessageTyping(event: Event): void {
+    typing.value = true;
+    messageUnfinished.value = null;
+    void scrollToLatestMessage();
+    if (typingTimeout !== null) {
+        window.clearTimeout(typingTimeout);
+    }
+    typingTimeout = window.setTimeout(() => {
+        typing.value = false;
+        typingTimeout = null;
+    }, 3000);
 }
 
 async function loadMessages(
@@ -288,7 +341,7 @@ function messageTime(timestamp: number): string {
 
 function isImage(message: ChatMessage): boolean {
     return (
-        message.type.toLowerCase() === 'image' ||
+        ['image', 'photo', 'sticker'].includes(message.type.toLowerCase()) ||
         message.mime_type?.startsWith('image/') === true
     );
 }
@@ -325,6 +378,8 @@ onMounted(() => {
         handleMessageSendFailed,
     );
     window.addEventListener('chat-message-received', handleMessageReceived);
+    window.addEventListener('chat-message-typing', handleMessageTyping);
+    window.addEventListener('chat-message-unfinished', handleMessageunfinished);
 });
 onUnmounted(() => {
     componentIsMounted = false;
@@ -336,6 +391,11 @@ onUnmounted(() => {
         handleMessageSendFailed,
     );
     window.removeEventListener('chat-message-received', handleMessageReceived);
+    window.removeEventListener('chat-message-typing', handleMessageTyping);
+    window.removeEventListener(
+        'chat-message-unfinished',
+        handleMessageunfinished,
+    );
     if (subscribedChannel !== null && echoClient) {
         echoClient.leave(subscribedChannel);
     }
@@ -415,7 +475,7 @@ onUnmounted(() => {
                     <button
                         v-if="
                             message.direction === 'outgoing' &&
-                            message.delivered !== true &&
+                            message.status === 'sended' &&
                             !message.pending
                         "
                         class="message-retry"
@@ -427,6 +487,40 @@ onUnmounted(() => {
                         <i class="fa fa-exclamation-circle"></i>
                     </button>
                     <span>{{ messageTime(message.timestamp) }}</span>
+                    <span
+                        class="message-status"
+                        :class="`message-status--${message.status ?? 'sended'}`"
+                        :title="statusTitles[message.status ?? 'sended']"
+                    >
+                        <i>✓</i>
+                        <i
+                            v-if="message.status !== 'sended'"
+                            class="message-status__second"
+                            >✓</i
+                        >
+                    </span>
+                </div>
+            </div>
+            <div class="msg in" v-if="typing">
+                <div class="message-text message-typing">
+                    ✏️ Клиент печатает...
+                </div>
+            </div>
+            <div class="msg in" v-if="messageUnfinished">
+                <div
+                    v-if="messageUnfinished.sender_name"
+                    class="message-sender"
+                >
+                    {{ messageUnfinished.sender_name }}
+                </div>
+                <div
+                    v-if="messageUnfinished.text"
+                    class="message-text message-typing"
+                >
+                    ✏️ {{ messageUnfinished.text }}
+                </div>
+                <div class="message-time">
+                    <span>{{ messageTime(messageUnfinished.timestamp) }}</span>
                 </div>
             </div>
         </template>

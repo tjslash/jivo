@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\JivoMessageDirection;
+use App\Enums\JivoMessageStatus;
 use Carbon\Carbon;
 use Database\Factories\JivoMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property JivoMessageDirection $direction
  * @property string $sender_id
  * @property string $sender_name
- * @property bool $delivered
+ * @property JivoMessageStatus $status
  * @property int $agent_id
  * @property int $timestamp
  * @property array<string, mixed> $meta
@@ -53,7 +54,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'direction',
     'sender_id',
     'sender_name',
-    'delivered',
+    'status',
     'agent_id',
     'timestamp',
     'meta',
@@ -76,7 +77,7 @@ class JivoMessage extends Model
         'direction' => JivoMessageDirection::class,
         'timestamp' => 'integer',
         'agent_id' => 'integer',
-        'delivered' => 'boolean',
+        'status' => JivoMessageStatus::class,
     ];
 
     /**

@@ -5,9 +5,11 @@ use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
+use App\Models\JivoMessage;
 use App\Services\Jivo\JivoWebhookProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -192,3 +194,25 @@ it('saves a chat when the message webhook contains a long page URL', function ()
     expect(JivoChat::query()->where('jivo_chat_id', 22128)->value('url'))
         ->toBe($pageUrl);
 });
+
+it('stores client media and location messages without downloading files', function (string $type, array $fields, array $expected): void {
+    Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
+    Http::preventStrayRequests();
+
+    app(JivoWebhookProcessor::class)->handle([
+        'event' => 'CLIENT_MESSAGE',
+        'chat_id' => 5001,
+        'sender' => ['id' => 'client-5001', 'name' => 'Клиент'],
+        'message' => ['type' => $type, 'timestamp' => now()->timestamp, ...$fields],
+    ]);
+
+    $message = JivoMessage::query()->where('jivo_chat_id', 5001)->firstOrFail();
+
+    expect($message->type)->toBe($type)
+        ->and($message->only(array_keys($expected)))->toEqual($expected);
+})->with([
+    'photo' => ['PHOTO', ['file' => 'https://media.jivo.ru/a', 'file_name' => 'a.jpg', 'file_size' => 10, 'mime_type' => 'image/jpeg', 'thumb' => 'https://media.jivo.ru/t'], ['file' => 'https://media.jivo.ru/a', 'fileName' => 'a.jpg', 'file_size' => 10, 'thumb' => 'https://media.jivo.ru/t']],
+    'document' => ['DOCUMENT', ['file' => 'https://media.jivo.ru/d', 'fileName' => 'd.pdf'], ['file' => 'https://media.jivo.ru/d', 'fileName' => 'd.pdf']],
+    'sticker' => ['STICKER', ['file' => 'https://media.jivo.ru/s'], ['file' => 'https://media.jivo.ru/s']],
+    'location' => ['LOCATION', ['latitude' => 55.75, 'longitude' => 37.61], ['latitude' => '55.75', 'longitude' => '37.61']],
+]);

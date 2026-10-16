@@ -3,6 +3,7 @@
 namespace App\Services\Jivo;
 
 use App\Enums\JivoMessageDirection;
+use App\Enums\JivoMessageStatus;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
 use App\Models\User;
@@ -71,7 +72,7 @@ class JivoChatService
      * Возвращает сообщения выбранного чата в хронологическом порядке.
      *
      * @param  JivoChat  $chat  Выбранный чат.
-     * @return Collection<int, array{id: int, type: string, text: string, button_id: string, file: string, fileName: string, file_size: int, mime_type: string, thumb: string, latitude: string, longitude: string, direction: JivoMessageDirection, delivered: bool, sender_name: string, agent_id: int, timestamp: int, created_at: string|null}> Список сообщений для API.
+     * @return Collection<int, array{id: int, type: string, text: string, button_id: string, file: string, fileName: string, file_size: int, mime_type: string, thumb: string, latitude: string, longitude: string, direction: JivoMessageDirection, status: JivoMessageStatus, sender_name: string, agent_id: int, timestamp: int, created_at: string|null}> Список сообщений для API.
      */
     public function getChatMessages(JivoChat $chat): Collection
     {
@@ -90,7 +91,7 @@ class JivoChatService
                 'latitude',
                 'longitude',
                 'direction',
-                'delivered',
+                'status',
                 'sender_id',
                 'sender_name',
                 'agent_id',
@@ -119,7 +120,7 @@ class JivoChatService
                 'latitude' => $message->latitude,
                 'longitude' => $message->longitude,
                 'direction' => $message->direction,
-                'delivered' => $message->delivered,
+                'status' => $message->status,
                 'sender_name' => $message->sender_name,
                 'agent_id' => $message->agent_id,
                 'timestamp' => $message->timestamp,
