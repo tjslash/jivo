@@ -29,7 +29,12 @@ class JivoChatProcessor
         $sender = $payload['sender'] ?? [];
         $senderId = $sender['id'] ?? null;
         $jivoChatId = $payload['chat_id'] ?? null;
-        $messageText = $payload['message']['text'] ?? null;
+        $incomingMessage = $payload['message'] ?? [];
+        $messageType = strtoupper((string) ($incomingMessage['type'] ?? 'TEXT'));
+        $messageText = $incomingMessage['text'] ?? null;
+        $messageFile = $incomingMessage['file'] ?? null;
+        $messageLatitude = $incomingMessage['latitude'] ?? null;
+        $messageLongitude = $incomingMessage['longitude'] ?? null;
 
         $client = JivoClient::updateOrCreate(
             ['jivo_client_id' => (string) $senderId],
@@ -51,16 +56,27 @@ class JivoChatProcessor
             ],
         );
 
-        if (! is_string($messageText) || $messageText === '') {
+        if (
+            (! is_string($messageText) || $messageText === '')
+            && ! is_string($messageFile)
+            && ($messageType !== 'LOCATION' || $messageLatitude === null || $messageLongitude === null)
+        ) {
             return;
         }
 
         $message = $chat->messages()->create([
             'jivo_chat_id' => $chat->jivo_chat_id,
-            'type' => $payload['message']['type'] ?? 'TEXT',
-            'text' => $messageText,
+            'type' => $messageType,
+            'text' => is_string($messageText) ? $messageText : null,
+            'file' => is_string($messageFile) ? $messageFile : null,
+            'fileName' => $incomingMessage['file_name'] ?? $incomingMessage['fileName'] ?? null,
+            'file_size' => $incomingMessage['file_size'] ?? null,
+            'mime_type' => $incomingMessage['mime_type'] ?? null,
+            'thumb' => $incomingMessage['thumb'] ?? null,
+            'latitude' => $messageLatitude,
+            'longitude' => $messageLongitude,
             'direction' => 'incoming',
-            'timestamp' => $payload['message']['timestamp'] ?? now()->timestamp,
+            'timestamp' => $incomingMessage['timestamp'] ?? now()->timestamp,
             'sender_id' => (string) $senderId,
             'sender_name' => $sender['name'] ?? null,
             'meta' => [],
@@ -143,15 +159,35 @@ class JivoChatProcessor
             throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
         }
 
+        $messagePayload = [
+            'type' => $message->type,
+            'timestamp' => $message->timestamp,
+        ];
+
+        if ($message->text !== '') {
+            $messagePayload['text'] = $message->text;
+        }
+
+        if ($message->file !== '') {
+            $messagePayload['file'] = $message->file;
+            $messagePayload['file_name'] = $message->fileName;
+            $messagePayload['file_size'] = $message->file_size;
+        }
+
+        if ($message->thumb !== '') {
+            $messagePayload['thumb'] = $message->thumb;
+        }
+
+        if ($message->type === 'LOCATION') {
+            $messagePayload['latitude'] = (float) $message->latitude;
+            $messagePayload['longitude'] = (float) $message->longitude;
+        }
+
         $payload = [
             'id' => (string) $message->id,
             'client_id' => (string) $client->jivo_client_id,
             'chat_id' => (string) $chat->jivo_chat_id,
-            'message' => [
-                'type' => 'TEXT',
-                'text' => $message->text,
-                'timestamp' => $message->timestamp,
-            ],
+            'message' => $messagePayload,
             'event' => 'BOT_MESSAGE',
         ];
 

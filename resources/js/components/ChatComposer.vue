@@ -23,6 +23,12 @@ const chatId = ref<number | null>(null);
 const text = ref('');
 const sending = ref(false);
 const error = ref('');
+const fileInput = ref<HTMLInputElement | null>(null);
+const fileAccept = ref('');
+const selectedType = ref<'PHOTO' | 'VIDEO' | 'DOCUMENT'>('DOCUMENT');
+const recording = ref(false);
+let mediaRecorder: MediaRecorder | null = null;
+let recordedChunks: Blob[] = [];
 
 function handleChatSelected(event: Event): void {
     const chat = (event as CustomEvent<Chat>).detail;
@@ -68,8 +74,17 @@ function chatAcceptedAt(chat: Chat): string {
     });
 }
 
-async function sendMessage(): Promise<void> {
-    if (!chatId.value || !text.value.trim() || sending.value) {
+async function sendMessage(
+    type = 'TEXT',
+    file: File | null = null,
+    coordinates: { latitude: number; longitude: number } | null = null,
+): Promise<void> {
+    if (
+        !chatId.value ||
+        sending.value ||
+        (type === 'TEXT' && !text.value.trim()) ||
+        (type !== 'TEXT' && type !== 'LOCATION' && !file)
+    ) {
         return;
     }
 
@@ -77,12 +92,26 @@ async function sendMessage(): Promise<void> {
     error.value = '';
     const messageText = text.value.trim();
     const selectedChatId = chatId.value;
+    const formData = new FormData();
+    formData.append('type', type);
+    if (messageText) {
+        formData.append('text', messageText);
+    }
+    if (file) {
+        formData.append('file', file);
+    }
+    if (coordinates) {
+        formData.append('latitude', String(coordinates.latitude));
+        formData.append('longitude', String(coordinates.longitude));
+    }
 
     window.dispatchEvent(
         new CustomEvent('chat-message-sending', {
             detail: {
                 chatId: selectedChatId,
                 text: messageText,
+                type,
+                fileName: file?.name ?? null,
             },
         }),
     );
@@ -97,9 +126,8 @@ async function sendMessage(): Promise<void> {
                 method: 'POST',
                 headers: {
                     Accept: 'application/json',
-                    'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ text: messageText }),
+                body: formData,
             },
         );
 
@@ -113,6 +141,9 @@ async function sendMessage(): Promise<void> {
         }
 
         text.value = '';
+        if (fileInput.value) {
+            fileInput.value.value = '';
+        }
         const payload = (await response.json().catch(() => null)) as {
             message_id?: number;
         } | null;
@@ -140,6 +171,79 @@ async function sendMessage(): Promise<void> {
     }
 }
 
+function openFilePicker(type: 'PHOTO' | 'VIDEO' | 'DOCUMENT'): void {
+    selectedType.value = type;
+    fileAccept.value =
+        type === 'PHOTO' ? 'image/*' : type === 'VIDEO' ? 'video/*' : '*/*';
+    fileInput.value?.click();
+}
+
+async function handleFileSelected(event: Event): Promise<void> {
+    const file = (event.target as HTMLInputElement).files?.[0];
+
+    if (file) {
+        await sendMessage(selectedType.value, file);
+    }
+}
+
+async function sendLocation(): Promise<void> {
+    if (!navigator.geolocation) {
+        error.value = 'Геолокация не поддерживается этим браузером.';
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            await sendMessage('LOCATION', null, {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+            });
+        },
+        () => {
+            error.value = 'Не удалось получить геолокацию.';
+        },
+    );
+}
+
+async function toggleVoiceRecording(): Promise<void> {
+    if (recording.value && mediaRecorder) {
+        mediaRecorder.stop();
+        return;
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+        });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (event: BlobEvent) => {
+            if (event.data.size > 0) {
+                recordedChunks.push(event.data);
+            }
+        };
+        mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach((track) => track.stop());
+            recording.value = false;
+            const blob = new Blob(recordedChunks, {
+                type: mediaRecorder?.mimeType || 'audio/webm',
+            });
+            await sendMessage(
+                'VOICE',
+                new File([blob], `voice-${Date.now()}.webm`, {
+                    type: blob.type,
+                }),
+            );
+            mediaRecorder = null;
+        };
+        mediaRecorder.start();
+        recording.value = true;
+        error.value = '';
+    } catch {
+        error.value = 'Не удалось получить доступ к микрофону.';
+    }
+}
+
 onMounted(() => window.addEventListener('chat-selected', handleChatSelected));
 onUnmounted(() =>
     window.removeEventListener('chat-selected', handleChatSelected),
@@ -147,32 +251,59 @@ onUnmounted(() =>
 </script>
 
 <template>
-    <form class="composer-form" @submit.prevent="sendMessage">
+    <form class="composer-form" @submit.prevent="sendMessage()">
+        <input
+            ref="fileInput"
+            class="visually-hidden"
+            type="file"
+            :accept="fileAccept"
+            @change="handleFileSelected"
+        />
         <div class="composer-tools">
             <button
                 class="tool"
                 type="button"
                 title="Прикрепить файл"
                 aria-label="Прикрепить файл"
+                @click="openFilePicker('DOCUMENT')"
             >
                 📎
             </button>
-            <button class="tool" type="button" title="Фото" aria-label="Фото">
+            <button
+                class="tool"
+                type="button"
+                title="Фото"
+                aria-label="Фото"
+                @click="openFilePicker('PHOTO')"
+            >
                 🖼
             </button>
             <button
                 class="tool"
                 type="button"
-                title="Голосовое"
+                :title="recording ? 'Остановить запись' : 'Голосовое'"
                 aria-label="Голосовое"
+                :class="{ recording }"
+                @click="toggleVoiceRecording"
             >
-                🎤
+                {{ recording ? '⏹' : '🎤' }}
+            </button>
+            <button
+                class="tool"
+                type="button"
+                title="Видео"
+                aria-label="Видео"
+                @click="openFilePicker('VIDEO')"
+            >
+                🎥
             </button>
             <button
                 class="tool"
                 type="button"
                 title="Геопозиция"
                 aria-label="Геопозиция"
+                v-if="false"
+                @click="sendLocation"
             >
                 📍
             </button>
