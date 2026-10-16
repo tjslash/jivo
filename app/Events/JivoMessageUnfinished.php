@@ -19,7 +19,7 @@ class JivoMessageUnfinished implements ShouldBroadcastNow
      * Создаёт событие, что клиент начал писать сообщение.
      *
      * @param  JivoChat  $chat  Чат для уведомлений.
-     * @param  array  $payload  Данные сообщения
+     * @param  array<string, mixed>  $payload  Данные сообщения
      */
     public function __construct(public JivoChat $chat, public array $payload) {}
 
