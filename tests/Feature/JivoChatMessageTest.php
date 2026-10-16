@@ -16,9 +16,11 @@ use Database\Seeders\AccessControlSeeder;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -371,6 +373,75 @@ it('rejects an empty API chat message', function (): void {
         ->assertJsonValidationErrors('text');
 
     Event::assertNotDispatched(JivoMessageSendRequested::class);
+});
+
+it('stores an outgoing media message using the requested Jivo type', function (): void {
+    Event::fake();
+    Storage::fake('public');
+    $this->freezeTime();
+
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 50,
+        'jivo_client_id' => 'client-50',
+        'status' => 'active',
+    ]);
+
+    $response = $this->post("/api/v1/jivo/chat/{$chat->id}/send", [
+        'type' => 'DOCUMENT',
+        'file' => UploadedFile::fake()->create('offer.pdf', 10, 'application/pdf'),
+        'text' => 'Коммерческое предложение',
+    ], [
+        'Accept' => 'application/json',
+    ]);
+
+    $response->assertOk()->assertJson(['result' => 'ok']);
+
+    $message = $chat->messages()->firstOrFail();
+    $files = Storage::disk('public')->allFiles('jivo/'.now()->format('Y-m-d'));
+
+    expect($message->type)->toBe('DOCUMENT')
+        ->and($message->text)->toBe('Коммерческое предложение')
+        ->and($message->file)->toContain('/storage/jivo/'.now()->format('Y-m-d').'/DOCUMENT_')
+        ->and($message->fileName)->toBe('offer.pdf')
+        ->and($files)->toHaveCount(1)
+        ->and($files[0])->toMatch('/DOCUMENT_[a-f0-9]{32}_offer\.pdf$/');
+});
+
+it('sends media fields to Jivo using its file_name contract', function (): void {
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-51',
+    ]);
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 51,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'status' => 'active',
+    ]);
+    $message = $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
+        'type' => 'LOCATION',
+        'latitude' => '55.75',
+        'longitude' => '37.61',
+        'direction' => 'outgoing',
+        'timestamp' => now()->timestamp,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 200),
+    ]);
+
+    app(JivoChatProcessor::class)->send($chat, $message);
+
+    Http::assertSent(function (HttpRequest $request): bool {
+        $messagePayload = $request->data()['message'];
+
+        return $messagePayload['type'] === 'LOCATION'
+            && $messagePayload['latitude'] === 55.75
+            && $messagePayload['longitude'] === 37.61;
+    });
 });
 
 it('returns the chat list with client data', function (): void {

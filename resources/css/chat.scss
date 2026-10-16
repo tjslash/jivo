@@ -232,6 +232,22 @@
         margin-top: 4px;
     }
 
+    .message-status {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        min-width: 16px;
+        color: colors.$muted;
+
+        &__second {
+            margin-left: -7px;
+        }
+
+        &--seen {
+            color: colors.$primary-dark;
+        }
+    }
+
     &.in {
         background: colors.$white;
         border: 1px solid colors.$border;
@@ -251,6 +267,13 @@
 
         .message-time {
             color: #c7d2fe;
+        }
+
+        .message-status {
+            color: colors.$sidebar-text;
+            &--seen {
+                color: colors.$white;
+            }
         }
 
         a {
@@ -282,6 +305,12 @@
 .message-attachment {
     display: block;
     margin-top: 5px;
+    span {
+        text-decoration: underline;
+        &:hover {
+            text-decoration: none;
+        }
+    }
 
     img {
         display: block;
@@ -299,22 +328,6 @@
     margin-top: 4px;
     font-size: 11px;
     color: colors.$muted;
-}
-
-.message-status {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-width: 16px;
-    color: colors.$muted;
-
-    &__second {
-        margin-left: -7px;
-    }
-
-    &--seen {
-        color: colors.$primary-dark;
-    }
 }
 
 .message-retry {
@@ -395,4 +408,31 @@
     &:hover {
         background: #f1f5f9;
     }
+}
+
+.tool.recording {
+    color: colors.$danger;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.message-video {
+    display: block;
+    max-width: 280px;
+    max-height: 220px;
+}
+
+.message-audio {
+    display: block;
+    max-width: 280px;
 }

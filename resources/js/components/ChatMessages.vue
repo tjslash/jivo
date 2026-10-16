@@ -110,8 +110,14 @@ function subscribeToChat(chatId: number): void {
 }
 
 function handleMessageSending(event: Event): void {
-    const detail = (event as CustomEvent<{ chatId: number; text: string }>)
-        .detail;
+    const detail = (
+        event as CustomEvent<{
+            chatId: number;
+            text: string;
+            type: string;
+            fileName: string | null;
+        }>
+    ).detail;
 
     if (detail.chatId !== selectedChatId.value) {
         return;
@@ -119,11 +125,11 @@ function handleMessageSending(event: Event): void {
 
     messages.value.push({
         id: -Date.now(),
-        type: 'TEXT',
+        type: detail.type,
         text: detail.text,
         button_id: null,
         file: null,
-        fileName: null,
+        fileName: detail.fileName,
         file_size: null,
         mime_type: null,
         thumb: null,
@@ -346,6 +352,20 @@ function isImage(message: ChatMessage): boolean {
     );
 }
 
+function isVideo(message: ChatMessage): boolean {
+    return (
+        message.type.toUpperCase() === 'VIDEO' ||
+        message.mime_type?.startsWith('video/') === true
+    );
+}
+
+function isAudio(message: ChatMessage): boolean {
+    return (
+        ['AUDIO', 'VOICE'].includes(message.type.toUpperCase()) ||
+        message.mime_type?.startsWith('audio/') === true
+    );
+}
+
 function locationUrl(message: ChatMessage): string | null {
     if (message.latitude === null || message.longitude === null) {
         return null;
@@ -452,6 +472,18 @@ onUnmounted(() => {
                         />
                     </a>
                 </div>
+                <video
+                    v-else-if="isVideo(message) && message.file"
+                    class="message-video"
+                    controls
+                    :src="message.file"
+                ></video>
+                <audio
+                    v-else-if="isAudio(message) && message.file"
+                    class="message-audio"
+                    controls
+                    :src="message.file"
+                ></audio>
                 <a
                     v-else-if="message.file"
                     class="message-attachment"
@@ -459,7 +491,7 @@ onUnmounted(() => {
                     target="_blank"
                     rel="noopener noreferrer"
                 >
-                    {{ message.fileName || 'Открыть вложение' }}
+                    📄 <span>{{ message.fileName || 'Открыть вложение' }}</span>
                 </a>
                 <a
                     v-if="locationUrl(message)"
@@ -468,8 +500,8 @@ onUnmounted(() => {
                     target="_blank"
                     rel="noopener noreferrer"
                 >
-                    Местоположение: {{ message.latitude }},
-                    {{ message.longitude }}
+                    📍 <span>Местоположение: {{ message.latitude }},
+                    {{ message.longitude }}</span>
                 </a>
                 <div class="message-time">
                     <button
