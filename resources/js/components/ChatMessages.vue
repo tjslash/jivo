@@ -98,15 +98,13 @@ function subscribeToChat(chatId: number): void {
             );
         })
         .listen('.message.typing', () => {
-            handleMessageTyping(
-                new CustomEvent('chat-message-typing'),
-            );
+            handleMessageTyping(new CustomEvent('chat-message-typing'));
         })
         .listen('.message.unfinished', (message: ChatMessageUnfinished) => {
             handleMessageunfinished(
                 new CustomEvent('chat-message-unfinished', {
-                    detail: message
-                }), 
+                    detail: message,
+                }),
             );
         });
 }
@@ -394,7 +392,10 @@ onUnmounted(() => {
     );
     window.removeEventListener('chat-message-received', handleMessageReceived);
     window.removeEventListener('chat-message-typing', handleMessageTyping);
-    window.removeEventListener('chat-message-unfinished', handleMessageunfinished);
+    window.removeEventListener(
+        'chat-message-unfinished',
+        handleMessageunfinished,
+    );
     if (subscribedChannel !== null && echoClient) {
         echoClient.leave(subscribedChannel);
     }
@@ -495,7 +496,8 @@ onUnmounted(() => {
                         <i
                             v-if="message.status !== 'sended'"
                             class="message-status__second"
-                        >✓</i>
+                            >✓</i
+                        >
                     </span>
                 </div>
             </div>
@@ -505,10 +507,16 @@ onUnmounted(() => {
                 </div>
             </div>
             <div class="msg in" v-if="messageUnfinished">
-                <div v-if="messageUnfinished.sender_name" class="message-sender">
+                <div
+                    v-if="messageUnfinished.sender_name"
+                    class="message-sender"
+                >
                     {{ messageUnfinished.sender_name }}
                 </div>
-                <div v-if="messageUnfinished.text" class="message-text message-typing">
+                <div
+                    v-if="messageUnfinished.text"
+                    class="message-text message-typing"
+                >
                     ✏️ {{ messageUnfinished.text }}
                 </div>
                 <div class="message-time">
