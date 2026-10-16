@@ -39,6 +39,7 @@ final class AccessControl
         'statistics.view.department' => 'Просмотр статистики отдела',
         'statistics.view.all' => 'Просмотр полной статистики',
         'access.manage' => 'Управление ролями и правами',
+        'test' => 'Доступ к тестовым разделам и функциям',
     ];
 
     /**
@@ -56,6 +57,7 @@ final class AccessControl
             'audit-logs.view.all',
             'statistics.view.all',
             'access.manage',
+            'test',
         ],
         self::SALES_MANAGER => [
             'chats.view.department',

@@ -4,8 +4,14 @@ import { onMounted, onUnmounted, ref } from 'vue';
 interface Chat {
     id: number;
     jivo_chat_id: number;
+    status: string;
+    url: string | null;
+    channel_type: string | null;
+    accepted_at: string;
     client: {
         name: string | null;
+        description: string | null;
+        has_contacts: boolean;
     } | null;
 }
 
@@ -24,10 +30,42 @@ function handleChatSelected(event: Event): void {
     chatId.value = chat.id;
     error.value = '';
 
-    const header = document.querySelector<HTMLAnchorElement>('#chat-header a');
-    if (header) {
-        header.textContent = chat.client?.name || `Чат #${chat.jivo_chat_id}`;
+    const title = document.querySelector<HTMLElement>('#chatTitle');
+    if (title) {
+        title.textContent = chat.client?.name || `Чат #${chat.jivo_chat_id}`;
     }
+
+    const subtitle = document.querySelector<HTMLElement>('#chatSub');
+    if (subtitle) {
+        let textContent = chatChannelType(chat) || 'Переписка с клиентом';
+        textContent += ' • ' + chat.client?.description;
+        textContent += ' • ' + chatAcceptedAt(chat);
+        subtitle.textContent = textContent;
+    }
+}
+
+function chatChannelType(chat: Chat): string {
+    switch (chat.channel_type) {
+        case 'avito':
+            return 'Авито';
+        case 'drom':
+            return 'Дром.ру';
+        case 'widget':
+            return 'Сайт';
+        default:
+            return chat.channel_type || 'Чат Jivo';
+    }
+}
+
+function chatAcceptedAt(chat: Chat): string {
+    const date = new Date(chat.accepted_at);
+    return date.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
 }
 
 async function sendMessage(): Promise<void> {
@@ -109,55 +147,60 @@ onUnmounted(() =>
 </script>
 
 <template>
-    <form class="w-100" @submit.prevent="sendMessage">
-        <div class="input-group dropup">
-            <!-- <button type="button" class="btn btn-link d-sm-none" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <i class="fa fa-plus"></i>
+    <form class="composer-form" @submit.prevent="sendMessage">
+        <div class="composer-tools">
+            <button
+                class="tool"
+                type="button"
+                title="Прикрепить файл"
+                aria-label="Прикрепить файл"
+            >
+                📎
             </button>
-            <div class="dropdown-menu">
-                <a class="dropdown-item" href="javascript:void(0)">
-                    <i class="fa fa-file-alt fa-fw me-1"></i> Upload File
-                </a>
-                <a class="dropdown-item" href="javascript:void(0)">
-                    <i class="fa fa-image fa-fw me-1"></i> Upload Image
-                </a>
-                <a class="dropdown-item" href="javascript:void(0)">
-                    <i class="fa fa-microphone-alt fa-fw me-1"></i> Record Audio
-                </a>
-                <a class="dropdown-item" href="javascript:void(0)">
-                    <i class="fa fa-smile fa-fw me-1"></i> Add Stickers
-                </a>
-            </div>
-            <button type="button" class="btn btn-link d-none d-sm-inline-block">
-                <i class="fa fa-file-alt"></i>
+            <button class="tool" type="button" title="Фото" aria-label="Фото">
+                🖼
             </button>
-            <button type="button" class="btn btn-link d-none d-sm-inline-block">
-                <i class="fa fa-image"></i>
+            <button
+                class="tool"
+                type="button"
+                title="Голосовое"
+                aria-label="Голосовое"
+            >
+                🎤
             </button>
-            <button type="button" class="btn btn-link d-none d-sm-inline-block">
-                <i class="fa fa-microphone-alt"></i>
+            <button
+                class="tool"
+                type="button"
+                title="Геопозиция"
+                aria-label="Геопозиция"
+            >
+                📍
             </button>
-            <button type="button" class="btn btn-link d-none d-sm-inline-block">
-                <i class="fa fa-smile"></i>
-            </button> -->
+            <button
+                class="tool"
+                type="button"
+                title="Стикер"
+                aria-label="Стикер"
+            >
+                😊
+            </button>
+        </div>
+        <div class="composer-send">
             <input
                 v-model="text"
                 type="text"
-                class="js-chat-input form-control form-control-alt border-0 bg-transparent"
+                class="message-input"
                 :disabled="!chatId || sending"
                 placeholder="Напишите сообщение..."
             />
             <button
                 type="submit"
-                class="btn btn-link"
+                class="btn primary"
                 :disabled="!chatId || !text.trim() || sending"
             >
-                <i class="fab fa-telegram-plane opacity-50"></i>
-                <span class="d-none d-sm-inline fw-semibold ms-1">
-                    {{ sending ? 'Отправка...' : 'Отправить' }}
-                </span>
+                {{ sending ? 'Отправка...' : 'Отправить' }}
             </button>
         </div>
-        <div v-if="error" class="text-danger fs-sm mt-1">{{ error }}</div>
+        <div v-if="error" class="composer-error" role="alert">{{ error }}</div>
     </form>
 </template>

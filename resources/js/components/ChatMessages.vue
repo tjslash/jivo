@@ -39,6 +39,7 @@ const messagesContainer = ref<HTMLElement | null>(null);
 let subscribedChannel: string | null = null;
 let echoClient: typeof import('../echo').default | null = null;
 let componentIsMounted = false;
+let messagesRequest = 0;
 
 async function scrollToLatestMessage(): Promise<void> {
     await nextTick();
@@ -53,6 +54,7 @@ function handleChatSelected(event: Event): void {
     const chat = (event as CustomEvent<Chat>).detail;
 
     selectedChatId.value = chat.id;
+    messages.value = [];
     subscribeToChat(chat.id);
     void loadMessages(chat.id, true);
 }
@@ -167,6 +169,12 @@ async function loadMessages(
     chatId: number,
     showLoading = false,
 ): Promise<void> {
+    if (selectedChatId.value !== chatId) {
+        return;
+    }
+
+    const requestId = ++messagesRequest;
+
     if (showLoading) {
         loading.value = true;
     }
@@ -189,6 +197,10 @@ async function loadMessages(
         }
 
         const payload = (await response.json()) as { data?: ChatMessage[] };
+        if (requestId !== messagesRequest || selectedChatId.value !== chatId) {
+            return;
+        }
+
         const serverMessages = payload.data ?? [];
         const pendingMessages = showLoading
             ? []
@@ -204,18 +216,23 @@ async function loadMessages(
 
         messages.value = [...serverMessages, ...pendingMessages];
     } catch (exception) {
-        if (showLoading) {
+        if (
+            showLoading &&
+            requestId === messagesRequest &&
+            selectedChatId.value === chatId
+        ) {
             error.value =
                 exception instanceof Error
                     ? exception.message
                     : 'Не удалось загрузить сообщения.';
         }
     } finally {
-        if (showLoading) {
+        if (
+            showLoading &&
+            requestId === messagesRequest &&
+            selectedChatId.value === chatId
+        ) {
             loading.value = false;
-        }
-
-        if (showLoading) {
             await scrollToLatestMessage();
         }
     }
@@ -326,117 +343,92 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div ref="messagesRoot" class="w-100">
-        <div v-if="!selectedChatId" class="text-muted py-5 text-center">
+    <div ref="messagesRoot" class="messages-content">
+        <div v-if="!selectedChatId" class="chat-message-state">
             Выберите чат, чтобы посмотреть сообщения.
         </div>
-        <div v-else-if="loading" class="text-muted py-5 text-center">
+        <div v-else-if="loading" class="chat-message-state">
             Загрузка сообщений...
         </div>
-        <div v-else-if="error" class="text-danger py-5 text-center">
+        <div v-else-if="error" class="chat-message-state chat-message-error">
             {{ error }}
             <button
-                class="btn btn-link p-0"
+                class="btn"
                 type="button"
                 @click="loadMessages(selectedChatId)"
             >
                 Повторить
             </button>
         </div>
-        <div
-            v-else-if="messages.length === 0"
-            class="text-muted py-5 text-center"
-        >
+        <div v-else-if="messages.length === 0" class="chat-message-state">
             В этом чате пока нет сообщений.
         </div>
-        <div v-else class="d-flex flex-column gap-2">
+        <template v-else>
             <div
                 v-for="message in messages"
                 :key="message.id"
-                class="d-flex"
-                :class="
-                    message.direction === 'outgoing'
-                        ? 'justify-content-end'
-                        : 'justify-content-start'
-                "
+                class="msg"
+                :class="message.direction === 'outgoing' ? 'out' : 'in'"
             >
-                <div
-                    class="rounded px-3 py-2"
-                    :class="
-                        message.direction === 'outgoing'
-                            ? 'bg-primary text-white'
-                            : 'bg-body-light'
-                    "
-                    style="max-width: 75%"
-                >
-                    <div v-if="message.sender_name" class="fs-sm fw-semibold">
-                        {{ message.sender_name }}
-                    </div>
-                    <div v-if="message.text">{{ message.text }}</div>
-                    <div v-else-if="message.button_id" class="fs-sm">
-                        Кнопка: {{ message.button_id }}
-                    </div>
+                <div v-if="message.sender_name" class="message-sender">
+                    {{ message.sender_name }}
+                </div>
+                <div v-if="message.text" class="message-text">
+                    {{ message.text }}
+                </div>
+                <div v-else-if="message.button_id" class="message-text">
+                    <span> Кнопка: {{ message.button_id }} </span>
+                </div>
+                <div v-if="isImage(message) && (message.thumb || message.file)">
                     <a
-                        v-if="
-                            isImage(message) && (message.thumb || message.file)
-                        "
-                        class="d-block"
+                        class="message-attachment"
                         :href="message.file || message.thumb || undefined"
                         target="_blank"
                         rel="noopener noreferrer"
                     >
                         <img
-                            class="img-fluid rounded"
                             :src="message.thumb || message.file || undefined"
                             :alt="message.fileName || 'Изображение'"
-                            style="max-height: 240px"
                         />
                     </a>
-                    <a
-                        v-else-if="message.file"
-                        class="d-block"
-                        :class="
-                            message.direction === 'outgoing' ? 'text-white' : ''
+                </div>
+                <a
+                    v-else-if="message.file"
+                    class="message-attachment"
+                    :href="message.file"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    {{ message.fileName || 'Открыть вложение' }}
+                </a>
+                <a
+                    v-if="locationUrl(message)"
+                    class="message-attachment"
+                    :href="locationUrl(message) || undefined"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Местоположение: {{ message.latitude }},
+                    {{ message.longitude }}
+                </a>
+                <div class="message-time">
+                    <button
+                        v-if="
+                            message.direction === 'outgoing' &&
+                            message.delivered !== true &&
+                            !message.pending
                         "
-                        :href="message.file"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        class="message-retry"
+                        type="button"
+                        title="Повторить отправку"
+                        :disabled="retryingMessageId === message.id"
+                        @click="retryMessage(message)"
                     >
-                        {{ message.fileName || 'Открыть вложение' }}
-                    </a>
-                    <a
-                        v-if="locationUrl(message)"
-                        class="d-block"
-                        :class="
-                            message.direction === 'outgoing' ? 'text-white' : ''
-                        "
-                        :href="locationUrl(message) || undefined"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        Местоположение: {{ message.latitude }},
-                        {{ message.longitude }}
-                    </a>
-                    <div
-                        class="fs-xs d-flex align-items-center justify-content-end gap-1 text-end opacity-75"
-                    >
-                        <button
-                            v-if="
-                                message.direction === 'outgoing' &&
-                                message.delivered !== true
-                            "
-                            class="btn btn-link text-danger p-0"
-                            type="button"
-                            title="Повторить отправку"
-                            :disabled="retryingMessageId === message.id"
-                            @click="retryMessage(message)"
-                        >
-                            <i class="fa fa-exclamation-circle"></i>
-                        </button>
-                        <span>{{ messageTime(message.timestamp) }}</span>
-                    </div>
+                        <i class="fa fa-exclamation-circle"></i>
+                    </button>
+                    <span>{{ messageTime(message.timestamp) }}</span>
                 </div>
             </div>
-        </div>
+        </template>
     </div>
 </template>
