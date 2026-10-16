@@ -2,6 +2,7 @@
 
 namespace App\Services\Jivo;
 
+use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Models\JivoChat;
@@ -168,20 +169,21 @@ class JivoChatProcessor
                     $payload,
                 );
 
-                $message->update(['delivered' => $response->successful()]);
+                if ($response->successful()) {
+                    $message->update(['status' => JivoMessageStatus::Delivered]);
+                }
             } catch (ConnectionException $exception) {
                 Log::channel('jivo')->error('Jivo message delivery failed', [
                     'message_id' => $message->id,
                     'exception' => $exception->getMessage(),
                 ]);
 
-                $message->update(['delivered' => false]);
                 broadcast(new JivoMessageCreated($message->fresh()));
 
                 return;
             }
         } else {
-            $message->update(['delivered' => true]);
+            $message->update(['status' => JivoMessageStatus::Delivered]);
         }
 
         broadcast(new JivoMessageCreated($message->fresh()));

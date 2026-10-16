@@ -2,10 +2,14 @@
 
 namespace App\Services\Jivo;
 
+use App\Enums\JivoAttachment;
+use App\Enums\JivoMessageStatus;
 use App\Enums\JivoWebhookEvent;
 use App\Events\JivoAgentInfo;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
+use App\Events\JivoMessageTyping;
+use App\Events\JivoMessageUnfinished;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
@@ -120,6 +124,11 @@ class JivoWebhookProcessor
     {
         // Логика обработки события CLIENT_TYPING
         Log::channel('jivo')->info('Client typing event received', ['payload' => $payload]);
+
+        $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
+        if ($chat) {
+            broadcast(new JivoMessageTyping($chat->fresh()));
+        }
     }
 
     /**
@@ -131,6 +140,11 @@ class JivoWebhookProcessor
     {
         // Логика обработки события CLIENT_UNFINISHED_MESSAGE
         Log::channel('jivo')->info('Client unfinished message event received', ['payload' => $payload]);
+
+        $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
+        if ($chat) {
+            broadcast(new JivoMessageUnfinished($chat->fresh(), $payload));
+        }
     }
 
     /**
@@ -142,6 +156,7 @@ class JivoWebhookProcessor
     {
         // Логика обработки события CLIENT_STATUS_MESSAGE
         Log::channel('jivo')->info('Client status message event received', ['payload' => $payload]);
+
     }
 
     /**
@@ -215,16 +230,50 @@ class JivoWebhookProcessor
      */
     private function buildMessageData(JivoChat $chat, JivoClient $client, array $message): array
     {
+        $type = strtoupper((string) ($message['type'] ?? 'TEXT'));
+
         return [
             'chat_id' => $chat->id,
             'jivo_chat_id' => $chat->jivo_chat_id,
+            'type' => $type,
             'text' => $message['text'] ?? null,
+            'button_id' => $message['button_id'] ?? null,
+            ...$this->buildMediaData($type, $message),
             'direction' => 'incoming',
-            'delivered' => true,
+            'status' => JivoMessageStatus::Delivered,
             'sender_id' => $client->jivo_client_id,
             'sender_name' => $client->name,
             'timestamp' => $message['timestamp'] ?? now()->timestamp,
             'meta' => $this->encodeMeta([]),
+        ];
+    }
+
+    /**
+     * Формирует данные вложения или геопозиции. Файлы не скачиваются: сохраняется только ссылка на сервер Jivo.
+     *
+     * @param  string  $type  Тип сообщения в верхнем регистре.
+     * @param  array<string, mixed>  $message  Данные сообщения из webhook.
+     * @return array<string, mixed> Поля вложения для записи сообщения.
+     */
+    private function buildMediaData(string $type, array $message): array
+    {
+        if ($type === 'LOCATION') {
+            return [
+                'latitude' => isset($message['latitude']) ? (string) $message['latitude'] : null,
+                'longitude' => isset($message['longitude']) ? (string) $message['longitude'] : null,
+            ];
+        }
+
+        if (JivoAttachment::tryFrom($type) === null) {
+            return [];
+        }
+
+        return [
+            'file' => $message['file'] ?? null,
+            'fileName' => $message['fileName'] ?? $message['file_name'] ?? null,
+            'file_size' => $message['file_size'] ?? null,
+            'mime_type' => $message['mime_type'] ?? null,
+            'thumb' => $message['thumb'] ?? null,
         ];
     }
 

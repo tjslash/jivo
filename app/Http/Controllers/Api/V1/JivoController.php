@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\JivoMessageDirection;
+use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatMessageReceived;
 use App\Events\JivoMessageSendRequested;
 use App\Events\JivoWebhookReceived;
@@ -111,7 +112,7 @@ class JivoController extends Controller
     public function retryMessage(JivoMessage $message): JsonResponse
     {
         abort_if(
-            $message->delivered || $message->direction !== JivoMessageDirection::Outgoing,
+            $message->status !== JivoMessageStatus::Sended || $message->direction !== JivoMessageDirection::Outgoing,
             422,
             'Сообщение уже доставлено или не является исходящим.'
         );

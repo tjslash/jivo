@@ -62,7 +62,7 @@ class JivoMessageCreated implements ShouldBroadcastNow
             'latitude' => $this->message->latitude,
             'longitude' => $this->message->longitude,
             'direction' => $this->message->direction,
-            'delivered' => $this->message->delivered,
+            'status' => $this->message->status,
             'sender_name' => $this->message->sender_name,
             'agent_id' => $this->message->agent_id,
             'timestamp' => $this->message->timestamp,

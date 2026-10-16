@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\JivoMessageStatus;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -30,7 +31,7 @@ class JivoMessageFactory extends Factory
             'direction' => fake()->randomElement(['incoming', 'outgoing']),
             'sender_id' => fake()->numerify('client-########'),
             'sender_name' => fake()->name(),
-            'delivered' => false,
+            'status' => JivoMessageStatus::Sended,
             'timestamp' => now()->timestamp,
             'meta' => [],
         ];

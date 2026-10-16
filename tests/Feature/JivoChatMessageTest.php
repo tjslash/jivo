@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoChatMessageReceived;
 use App\Events\JivoMessageCreated;
@@ -263,7 +264,7 @@ it('saves an outgoing message as undelivered when Jivo rejects it', function ():
     $message->refresh();
 
     expect($message->text)->toBe('Не доставлено')
-        ->and($message->delivered)->toBeFalse();
+        ->and($message->status)->toBe(JivoMessageStatus::Sended);
 
     Http::assertSentCount(1);
 });
@@ -296,7 +297,7 @@ it('marks an outgoing message as delivered after successful Jivo response', func
 
     app(JivoChatProcessor::class)->send($chat, $message);
 
-    expect($message->fresh()->delivered)->toBeTrue();
+    expect($message->fresh()->status)->toBe(JivoMessageStatus::Delivered);
 
     Http::assertSentCount(1);
 });
@@ -314,7 +315,7 @@ it('dispatches a retry for an undelivered outgoing message', function (): void {
         'jivo_message_id' => 'message-retry',
         'text' => 'Повторить',
         'direction' => 'outgoing',
-        'delivered' => false,
+        'status' => JivoMessageStatus::Sended,
         'timestamp' => now()->timestamp,
     ]);
 
