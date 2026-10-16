@@ -500,8 +500,11 @@ onUnmounted(() => {
                     target="_blank"
                     rel="noopener noreferrer"
                 >
-                    📍 <span>Местоположение: {{ message.latitude }},
-                    {{ message.longitude }}</span>
+                    📍
+                    <span
+                        >Местоположение: {{ message.latitude }},
+                        {{ message.longitude }}</span
+                    >
                 </a>
                 <div class="message-time">
                     <button

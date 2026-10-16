@@ -174,11 +174,7 @@ async function sendMessage(
 function openFilePicker(type: 'PHOTO' | 'VIDEO' | 'DOCUMENT'): void {
     selectedType.value = type;
     fileAccept.value =
-        type === 'PHOTO'
-            ? 'image/*'
-            : type === 'VIDEO'
-              ? 'video/*'
-              : '*/*';
+        type === 'PHOTO' ? 'image/*' : type === 'VIDEO' ? 'video/*' : '*/*';
     fileInput.value?.click();
 }
 

@@ -164,17 +164,17 @@ class JivoChatProcessor
             'timestamp' => $message->timestamp,
         ];
 
-        if ($message->text !== null) {
+        if ($message->text !== '') {
             $messagePayload['text'] = $message->text;
         }
 
-        if ($message->file !== null) {
+        if ($message->file !== '') {
             $messagePayload['file'] = $message->file;
             $messagePayload['file_name'] = $message->fileName;
             $messagePayload['file_size'] = $message->file_size;
         }
 
-        if ($message->thumb !== null) {
+        if ($message->thumb !== '') {
             $messagePayload['thumb'] = $message->thumb;
         }
 
