@@ -50,7 +50,7 @@ Route::post('logout', function (Request $request): RedirectResponse {
     $request->session()->invalidate();
     $request->session()->regenerateToken();
 
-    return redirect()->route('dashboard');
+    return redirect('/');
 })->middleware('auth')->name('logout');
 
 Route::get('opcache-reset', function () {

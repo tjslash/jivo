@@ -88,4 +88,14 @@ class JivoChat extends Model
     {
         return $this->hasMany(JivoMessage::class, 'chat_id');
     }
+
+    /**
+     * Возвращает оценки, оставленные для чата.
+     *
+     * @return HasMany<JivoChatRating, $this>
+     */
+    public function ratings(): HasMany
+    {
+        return $this->hasMany(JivoChatRating::class, 'jivo_chat_id', 'jivo_chat_id');
+    }
 }

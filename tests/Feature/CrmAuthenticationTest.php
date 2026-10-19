@@ -256,7 +256,7 @@ it('ends the authenticated session on logout', function (): void {
 
     $this->actingAs($user, 'web')
         ->post(route('logout'))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect('/');
 
     $this->assertGuest('web');
 });

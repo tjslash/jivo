@@ -12,12 +12,125 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Выполняет бизнес-обработку сообщений Chat API Jivo.
  */
 class JivoChatProcessor
 {
+    /**
+     * Закрывает чат через Bot API Jivo и обновляет его локальное состояние.
+     *
+     * @param  JivoChat  $chat  Закрываемый чат.
+     */
+    public function close(JivoChat $chat): void
+    {
+        $meta = $chat->meta ?? [];
+        if ($chat->status === 'closed' && ($meta['init_rate_sent'] ?? false)) {
+            return;
+        }
+
+        $client = $chat->client;
+
+        if ($client === null) {
+            throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
+        }
+
+        if (! ($meta['close_event_sent'] ?? false)) {
+            if (! isset($meta['close_event_id'])) {
+                $meta['close_event_id'] = uuid_create();
+                $chat->update(['meta' => $meta]);
+            }
+
+            $this->sendChatEvent($chat, [
+                'id' => $meta['close_event_id'],
+                'client_id' => (string) $client->jivo_client_id,
+                'chat_id' => (string) $chat->jivo_chat_id,
+                'event' => 'CLOSE_CHAT',
+            ]);
+
+            $meta['close_event_sent'] = true;
+            $meta['init_rate_event_id'] = uuid_create();
+            $meta['init_rate_sent'] = false;
+
+            $chat->update([
+                'status' => 'closed',
+                'finished_at' => now(),
+                'meta' => $meta,
+            ]);
+
+            broadcast(new JivoChatListUpdated($chat->id));
+        }
+
+        if (! ($meta['init_rate_sent'] ?? false)) {
+            if (! isset($meta['init_rate_event_id'])) {
+                $meta['init_rate_event_id'] = uuid_create();
+                $chat->update(['meta' => $meta]);
+            }
+
+            $this->sendChatEvent($chat, [
+                'id' => $meta['init_rate_event_id'],
+                'client_id' => (string) $client->jivo_client_id,
+                'chat_id' => (string) $chat->jivo_chat_id,
+                'event' => 'INIT_RATE',
+            ]);
+
+            $meta['init_rate_sent'] = true;
+            $chat->update(['meta' => $meta]);
+            broadcast(new JivoChatListUpdated($chat->id));
+        }
+    }
+
+    /**
+     * Отправляет событие чата в Bot API Jivo.
+     *
+     * @param  JivoChat  $chat  Чат, к которому относится событие.
+     * @param  array<string, string>  $payload  Данные события Jivo.
+     */
+    private function sendChatEvent(JivoChat $chat, array $payload): void
+    {
+        Log::channel('jivo')->info('Jivo Webhook Sending', [
+            'event' => $payload['event'],
+            'payload' => $payload,
+        ]);
+
+        if (! app()->environment('production')) {
+            return;
+        }
+
+        try {
+            $providerId = config('services.jivo.provider_id');
+            $botToken = config('services.jivo.bot_token');
+            $response = Http::connectTimeout(5)
+                ->timeout(15)
+                ->post(
+                    "https://bot.jivosite.com/webhooks/{$providerId}/{$botToken}",
+                    $payload,
+                );
+        } catch (ConnectionException $exception) {
+            Log::channel('jivo')->error('Jivo chat event request failed', [
+                'chat_id' => $chat->id,
+                'event' => $payload['event'],
+                'exception' => $exception->getMessage(),
+            ]);
+
+            throw new HttpException(502, 'Не удалось связаться с Jivo. Повторите попытку.', $exception);
+        }
+
+        if (! $response->successful()) {
+            Log::channel('jivo')->error('Jivo rejected chat event request', [
+                'chat_id' => $chat->id,
+                'event' => $payload['event'],
+                'status' => $response->status(),
+                'response' => $response->body(),
+            ]);
+
+            $eventName = $payload['event'] === 'INIT_RATE' ? 'запрос оценки' : 'закрытие чата';
+            throw new HttpException(502, "Jivo не подтвердил {$eventName}. Повторите попытку.");
+        }
+    }
+
     /**
      * Сохраняет входящее сообщение и связывает его с чатом.
      *

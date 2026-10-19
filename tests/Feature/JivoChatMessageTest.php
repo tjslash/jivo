@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\JivoMessageStatus;
+use App\Enums\JivoRating;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoChatMessageReceived;
 use App\Events\JivoMessageCreated;
@@ -304,6 +305,101 @@ it('marks an outgoing message as delivered after successful Jivo response', func
     Http::assertSentCount(1);
 });
 
+it('closes a chat through Jivo and allows retrying after a rejected request', function (): void {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-close-1',
+    ]);
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 601,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'status' => 'active',
+    ]);
+
+    app()->detectEnvironment(static fn (): string => 'production');
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::sequence()
+            ->push([], 422)
+            ->push([], 200)
+            ->push([], 200),
+    ]);
+    Event::fake([JivoChatListUpdated::class]);
+
+    $this->postJson("/api/v1/chats/{$chat->id}/close")
+        ->assertStatus(502)
+        ->assertJsonPath('message', 'Jivo не подтвердил закрытие чата. Повторите попытку.');
+
+    expect($chat->fresh()->status)->toBe('active')
+        ->and($chat->fresh()->finished_at)->toBeNull();
+
+    $this->postJson("/api/v1/chats/{$chat->id}/close")
+        ->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    expect($chat->fresh()->status)->toBe('closed')
+        ->and($chat->fresh()->finished_at)->not->toBeNull()
+        ->and($chat->fresh()->meta['close_event_sent'])->toBeTrue()
+        ->and($chat->fresh()->meta['init_rate_sent'])->toBeTrue();
+
+    Http::assertSentCount(3);
+    Http::assertSent(fn (HttpRequest $request): bool => $request->data()['event'] === 'CLOSE_CHAT'
+        && $request->data()['client_id'] === 'client-close-1'
+        && $request->data()['chat_id'] === '601');
+    Http::assertSent(fn (HttpRequest $request): bool => $request->data()['event'] === 'INIT_RATE'
+        && $request->data()['client_id'] === 'client-close-1'
+        && $request->data()['chat_id'] === '601');
+    Event::assertDispatched(JivoChatListUpdated::class, fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id);
+});
+
+it('retries a failed rating request without sending close again', function (): void {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-close-2',
+    ]);
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 602,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'status' => 'active',
+    ]);
+
+    app()->detectEnvironment(static fn (): string => 'production');
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::sequence()
+            ->push([], 200)
+            ->push([], 422)
+            ->push([], 200),
+    ]);
+
+    $this->postJson("/api/v1/chats/{$chat->id}/close")
+        ->assertStatus(502)
+        ->assertJsonPath('message', 'Jivo не подтвердил запрос оценки. Повторите попытку.');
+
+    expect($chat->fresh()->status)->toBe('closed')
+        ->and($chat->fresh()->meta['init_rate_sent'])->toBeFalse();
+
+    $this->postJson("/api/v1/chats/{$chat->id}/close")
+        ->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    expect($chat->fresh()->meta['init_rate_sent'])->toBeTrue();
+
+    Http::assertSentCount(3);
+    $events = Http::recorded()->map(fn (array $record): string => $record[0]->data()['event'])->all();
+    expect($events)->toBe(['CLOSE_CHAT', 'INIT_RATE', 'INIT_RATE']);
+});
+
 it('dispatches a retry for an undelivered outgoing message', function (): void {
     Event::fake();
 
@@ -496,6 +592,49 @@ it('returns the chat list with client data', function (): void {
                 'description' => null,
                 'has_contacts' => false,
             ],
+        ]);
+});
+
+it('returns ratings only for completed chats in the chat list', function (): void {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
+    $closedChat = JivoChat::create([
+        'jivo_chat_id' => 103,
+        'jivo_client_id' => 'client-103',
+        'status' => 'closed',
+    ]);
+    $closedChat->ratings()->create([
+        'jivo_rating_id' => 'rating-103',
+        'rating' => JivoRating::Good,
+        'comment' => 'Оператор помог быстро',
+    ]);
+    $activeChat = JivoChat::create([
+        'jivo_chat_id' => 104,
+        'jivo_client_id' => 'client-104',
+        'status' => 'active',
+    ]);
+    $activeChat->ratings()->create([
+        'jivo_rating_id' => 'rating-104',
+        'rating' => JivoRating::Bad,
+        'comment' => 'Не должно отображаться до завершения',
+    ]);
+
+    $response = $this->getJson('/api/v1/chats');
+
+    $response->assertOk()
+        ->assertJsonFragment([
+            'id' => $closedChat->id,
+            'rating' => [
+                'value' => 'good',
+                'comment' => 'Оператор помог быстро',
+            ],
+        ])
+        ->assertJsonFragment([
+            'id' => $activeChat->id,
+            'rating' => null,
         ]);
 });
 

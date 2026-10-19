@@ -58,9 +58,10 @@
                         <button class="btn small" type="button" disabled>
                             Создать в CRM
                         </button>
-                        <button class="btn small danger" type="button" disabled>
-                            Закрыть
-                        </button>
+                        <div
+                            id="chat-close-app"
+                            data-close-url="{{ route('api.v1.chats.close', ['chat' => '__CHAT_ID__']) }}"
+                        ></div>
                     </div>
                 </div>
 

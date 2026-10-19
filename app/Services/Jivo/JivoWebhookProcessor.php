@@ -4,6 +4,7 @@ namespace App\Services\Jivo;
 
 use App\Enums\JivoAttachment;
 use App\Enums\JivoMessageStatus;
+use App\Enums\JivoRating;
 use App\Enums\JivoWebhookEvent;
 use App\Events\JivoAgentInfo;
 use App\Events\JivoChatListUpdated;
@@ -97,9 +98,8 @@ class JivoWebhookProcessor
      */
     protected function handleChatClosed(array $payload): void
     {
-        // Логика обработки события CHAT_CLOSED
         $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
-        $chat?->update(['status' => 'closed', 'closed_at' => Carbon::now()]);
+        $chat?->update(['status' => 'closed', 'finished_at' => Carbon::now()]);
         broadcast(new JivoChatListUpdated($chat->id ?? null));
         Log::channel('jivo')->info('Chat closed event received', ['payload' => $payload]);
     }
@@ -111,8 +111,63 @@ class JivoWebhookProcessor
      */
     protected function handleClientRated(array $payload): void
     {
-        // Логика обработки события CLIENT_RATED
-        Log::channel('jivo')->info('Client rated event received', ['payload' => $payload]);
+        $ratingId = $payload['id'] ?? null;
+        $chatId = $payload['chat_id'] ?? null;
+        $clientId = $payload['client_id'] ?? null;
+        $ratingData = $payload['rate'] ?? null;
+
+        $ratingValue = is_array($ratingData) ? ($ratingData['rating'] ?? null) : null;
+        $comment = is_array($ratingData) ? ($ratingData['comment'] ?? null) : null;
+
+        if ($ratingId === null || $chatId === null || $clientId === null || ! is_string($ratingValue)) {
+            Log::channel('jivo')->warning('Invalid CLIENT_RATED event payload', [
+                'rating_id' => $ratingId,
+                'chat_id' => $chatId,
+            ]);
+
+            return;
+        }
+
+        $rating = JivoRating::tryFrom($ratingValue);
+        if ($rating === null) {
+            Log::channel('jivo')->warning('Unsupported Jivo client rating', [
+                'rating_id' => $ratingId,
+                'rating' => $ratingValue,
+            ]);
+
+            return;
+        }
+
+        $chat = JivoChat::query()
+            ->where('jivo_chat_id', (int) $chatId)
+            ->where('jivo_client_id', $clientId)
+            ->first();
+
+        if ($chat === null) {
+            Log::channel('jivo')->warning('CLIENT_RATED event references an unknown chat', [
+                'rating_id' => $ratingId,
+                'chat_id' => $chatId,
+                'client_id' => $clientId,
+            ]);
+
+            return;
+        }
+
+        $chat->ratings()->updateOrCreate(
+            ['jivo_rating_id' => $ratingId],
+            [
+                'rating' => $rating,
+                'comment' => $comment,
+            ],
+        );
+
+        broadcast(new JivoChatListUpdated($chat->id));
+
+        Log::channel('jivo')->info('Client rating stored', [
+            'rating_id' => $ratingId,
+            'chat_id' => $chat->jivo_chat_id,
+            'rating' => $rating->value,
+        ]);
     }
 
     /**
