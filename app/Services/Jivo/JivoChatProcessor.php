@@ -83,6 +83,36 @@ class JivoChatProcessor
     }
 
     /**
+     * Отправляет в Jivo запрос оценки для чата независимо от его закрытия.
+     *
+     * @param  JivoChat  $chat  Чат, для которого запрашивается оценка.
+     */
+    public function requestRating(JivoChat $chat): void
+    {
+        $client = $chat->client;
+
+        if ($client === null) {
+            throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
+        }
+
+        $eventId = uuid_create();
+
+        $this->sendChatEvent($chat, [
+            'id' => $eventId,
+            'client_id' => (string) $client->jivo_client_id,
+            'chat_id' => (string) $chat->jivo_chat_id,
+            'event' => 'INIT_RATE',
+        ]);
+
+        $meta = $chat->meta ?? [];
+        $meta['init_rate_event_id'] = $eventId;
+        $meta['init_rate_sent'] = true;
+        $chat->update(['meta' => $meta]);
+
+        broadcast(new JivoChatListUpdated($chat->id));
+    }
+
+    /**
      * Отправляет событие чата в Bot API Jivo.
      *
      * @param  JivoChat  $chat  Чат, к которому относится событие.

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\Jivo\CloseJivoChatRequest;
+use App\Http\Requests\Jivo\RequestJivoChatRatingRequest;
 use App\Models\JivoChat;
 use App\Models\User;
 use App\Services\Jivo\JivoChatProcessor;
@@ -66,6 +67,25 @@ class ChatController extends Controller
         JivoChatProcessor $processor,
     ): JsonResponse {
         $processor->close($chat);
+
+        return response()->json([
+            'result' => 'ok',
+        ]);
+    }
+
+    /**
+     * Отправляет в Jivo событие INIT_RATE для выбранного чата.
+     *
+     * @param  RequestJivoChatRatingRequest  $request  Проверенный запрос оценки чата.
+     * @param  JivoChat  $chat  Чат, для которого запрашивается оценка.
+     * @param  JivoChatProcessor  $processor  Обработчик событий Jivo.
+     */
+    public function requestRating(
+        RequestJivoChatRatingRequest $request,
+        JivoChat $chat,
+        JivoChatProcessor $processor,
+    ): JsonResponse {
+        $processor->requestRating($chat);
 
         return response()->json([
             'result' => 'ok',

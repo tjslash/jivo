@@ -59,6 +59,10 @@
                             Создать в CRM
                         </button>
                         <div
+                            id="chat-rating-request-app"
+                            data-request-url="{{ route('api.v1.chats.rating-request', ['chat' => '__CHAT_ID__']) }}"
+                        ></div>
+                        <div
                             id="chat-close-app"
                             data-close-url="{{ route('api.v1.chats.close', ['chat' => '__CHAT_ID__']) }}"
                         ></div>
