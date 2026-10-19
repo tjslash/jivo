@@ -140,10 +140,15 @@ class JivoController extends Controller
     public function retryMessage(JivoMessage $message): JsonResponse
     {
         abort_if(
-            $message->status !== JivoMessageStatus::Sended || $message->direction !== JivoMessageDirection::Outgoing,
+            ! in_array($message->status, [JivoMessageStatus::Sended, JivoMessageStatus::Failed], true)
+                || $message->direction !== JivoMessageDirection::Outgoing,
             422,
             'Сообщение уже доставлено или не является исходящим.'
         );
+
+        if ($message->status === JivoMessageStatus::Failed) {
+            $message->update(['status' => JivoMessageStatus::Sended]);
+        }
 
         event(new JivoMessageSendRequested(
             $message->chat,

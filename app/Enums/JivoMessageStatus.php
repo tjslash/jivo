@@ -20,6 +20,11 @@ enum JivoMessageStatus: string
     case Seen = 'seen';
 
     /**
+     * Не отправлено: попытки исчерпаны, сообщение попало в dead-letter queue
+     */
+    case Failed = 'failed';
+
+    /**
      * Возвращает следующий статус в цепочке sended -> delivered -> seen.
      *
      * @return self|null Следующий статус или null, если текущий статус финальный.
@@ -29,7 +34,7 @@ enum JivoMessageStatus: string
         return match ($this) {
             self::Sended => self::Delivered,
             self::Delivered => self::Seen,
-            self::Seen => null,
+            self::Seen, self::Failed => null,
         };
     }
 
