@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Jivo\CloseJivoChatRequest;
 use App\Models\JivoChat;
 use App\Models\User;
+use App\Services\Jivo\JivoChatProcessor;
 use App\Services\Jivo\JivoChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +50,25 @@ class ChatController extends Controller
     {
         return response()->json([
             'data' => $this->chatService->getChatMessages($chat),
+        ]);
+    }
+
+    /**
+     * Закрывает выбранный чат в Jivo и локальном хранилище.
+     *
+     * @param  CloseJivoChatRequest  $request  Проверенный запрос закрытия чата.
+     * @param  JivoChat  $chat  Закрываемый чат.
+     * @param  JivoChatProcessor  $processor  Обработчик событий Jivo.
+     */
+    public function close(
+        CloseJivoChatRequest $request,
+        JivoChat $chat,
+        JivoChatProcessor $processor,
+    ): JsonResponse {
+        $processor->close($chat);
+
+        return response()->json([
+            'result' => 'ok',
         ]);
     }
 }

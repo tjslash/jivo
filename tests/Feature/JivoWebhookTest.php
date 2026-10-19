@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\JivoRating;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
 use App\Models\JivoChat;
+use App\Models\JivoChatRating;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use App\Services\Jivo\JivoWebhookProcessor;
@@ -216,3 +218,60 @@ it('stores client media and location messages without downloading files', functi
     'sticker' => ['STICKER', ['file' => 'https://media.jivo.ru/s'], ['file' => 'https://media.jivo.ru/s']],
     'location' => ['LOCATION', ['latitude' => 55.75, 'longitude' => 37.61], ['latitude' => '55.75', 'longitude' => '37.61']],
 ]);
+
+it('stores a client rating against its Jivo chat and handles repeated deliveries', function (): void {
+    config(['queue.default' => 'sync']);
+
+    $chat = JivoChat::factory()->create(['jivo_chat_id' => 5002]);
+    $payload = [
+        'event' => 'CLIENT_RATED',
+        'id' => 'rating-5002',
+        'client_id' => $chat->jivo_client_id,
+        'chat_id' => $chat->jivo_chat_id,
+        'rate' => [
+            'rating' => 'goodnormal',
+            'comment' => 'Быстро помогли',
+            'timestamp' => now()->timestamp,
+        ],
+    ];
+
+    $this->postJson('/api/v1/jivo/webhook', $payload)
+        ->assertOk()
+        ->assertJson(['result' => 'ok']);
+    $this->postJson('/api/v1/jivo/webhook', $payload)
+        ->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    $rating = JivoChatRating::query()->where('jivo_rating_id', 'rating-5002')->firstOrFail();
+
+    expect(JivoChatRating::query()->count())->toBe(1)
+        ->and($rating->jivo_chat_id)->toBe($chat->jivo_chat_id)
+        ->and($rating->rating)->toBe(JivoRating::GoodNormal)
+        ->and($rating->comment)->toBe('Быстро помогли');
+});
+
+it('does not store a client rating when the rating value is unsupported', function (): void {
+    $chat = JivoChat::factory()->create(['jivo_chat_id' => 5003]);
+
+    app(JivoWebhookProcessor::class)->handle([
+        'event' => 'CLIENT_RATED',
+        'id' => 'rating-5003',
+        'client_id' => $chat->jivo_client_id,
+        'chat_id' => $chat->jivo_chat_id,
+        'rate' => ['rating' => 'excellent', 'comment' => null],
+    ]);
+
+    expect(JivoChatRating::query()->count())->toBe(0);
+});
+
+it('does not store a client rating for an unknown Jivo chat', function (): void {
+    app(JivoWebhookProcessor::class)->handle([
+        'event' => 'CLIENT_RATED',
+        'id' => 'rating-5004',
+        'client_id' => 'unknown-client',
+        'chat_id' => 5004,
+        'rate' => ['rating' => 'good', 'comment' => null],
+    ]);
+
+    expect(JivoChatRating::query()->count())->toBe(0);
+});

@@ -2,12 +2,14 @@
 
 use App\Enums\JivoAttachment as JivoAttachmentType;
 use App\Enums\JivoMessageDirection;
+use App\Enums\JivoRating;
 use App\Enums\NotificationChannel;
 use App\Enums\UserStatus;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoAttachment;
 use App\Models\JivoChat;
+use App\Models\JivoChatRating;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use App\Models\NotificationSetting;
@@ -20,6 +22,7 @@ it('creates records for every model using its table schema', function (): void {
         JivoClient::factory()->create(),
         JivoChat::factory()->create(),
         JivoMessage::factory()->create(),
+        JivoChatRating::factory()->create(),
         JivoAttachment::factory()->create(),
         Department::factory()->create(),
         DistributionRule::factory()->create(),
@@ -48,12 +51,23 @@ it('casts model enum attributes to their backed enum types', function (): void {
     $message = JivoMessage::factory()->create([
         'direction' => JivoMessageDirection::Incoming,
     ]);
+    $rating = JivoChatRating::factory()->create([
+        'rating' => JivoRating::GoodNormal,
+    ]);
 
     expect($user->refresh()->status)->toBe(UserStatus::Available)
         ->and($attachment->refresh()->type)->toBe(JivoAttachmentType::Photo)
         ->and($setting->refresh()->channel)->toBe(NotificationChannel::Email)
         ->and($template->refresh()->channel)->toBe(NotificationChannel::Telegram)
-        ->and($message->refresh()->direction)->toBe(JivoMessageDirection::Incoming);
+        ->and($message->refresh()->direction)->toBe(JivoMessageDirection::Incoming)
+        ->and($rating->refresh()->rating)->toBe(JivoRating::GoodNormal);
+});
+
+it('defines the supported Jivo client rating values', function (): void {
+    expect(array_map(
+        fn (JivoRating $rating): string => $rating->value,
+        JivoRating::cases(),
+    ))->toBe(['bad', 'badnormal', 'normal', 'goodnormal', 'good']);
 });
 
 it('allows mass assignment for every schema field intended to be writable', function (): void {
@@ -83,4 +97,9 @@ it('exposes relationships defined by model foreign keys and pivot tables', funct
         ->and($setting->user->is($member))->toBeTrue()
         ->and($message->attachments()->whereKey($attachment)->exists())->toBeTrue()
         ->and($attachment->message->is($message))->toBeTrue();
+
+    $rating = JivoChatRating::factory()->for($message->chat, 'chat')->create();
+
+    expect($message->chat->ratings()->whereKey($rating)->exists())->toBeTrue()
+        ->and($rating->chat->is($message->chat))->toBeTrue();
 });

@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import ChatMessages from './components/ChatMessages.vue';
 import ChatSidebar from './components/ChatSidebar.vue';
 import ChatComposer from './components/ChatComposer.vue';
+import ChatCloseButton from './components/ChatCloseButton.vue';
 import AccessRoles from './components/access/AccessRoles.vue';
 import AccessRoleCreate from './components/access/AccessRoleCreate.vue';
 import AccessRoleEdit from './components/access/AccessRoleEdit.vue';
@@ -23,6 +24,14 @@ if (typeof document !== 'undefined') {
         createApp(ChatComposer, {
             sendUrlTemplate: composer.dataset.sendUrl,
         }).mount(composer);
+    }
+
+    const chatClose = document.querySelector<HTMLElement>('#chat-close-app');
+
+    if (chatClose?.dataset.closeUrl) {
+        createApp(ChatCloseButton, {
+            closeUrlTemplate: chatClose.dataset.closeUrl,
+        }).mount(chatClose);
     }
 
     const messages = document.querySelector<HTMLElement>('#chat-messages-app');

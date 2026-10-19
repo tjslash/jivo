@@ -23,6 +23,10 @@
         background: colors.$white;
         border-color: #fecaca;
         color: colors.$danger;
+        &:hover {
+            background: colors.$danger;
+            color: colors.$white;
+        }
     }
     &.small {
         padding: 4px 9px;

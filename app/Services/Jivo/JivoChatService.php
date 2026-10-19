@@ -8,6 +8,7 @@ use App\Models\JivoChat;
 use App\Models\JivoMessage;
 use App\Models\User;
 use App\Policies\ChatPolicy;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 /**
@@ -23,7 +24,29 @@ class JivoChatService
      * Возвращает последние чаты вместе с краткими данными клиентов.
      *
      * @param  User  $user  Пользователь, от имени которого выполняется запрос.
-     * @return Collection<int, array{id: int, jivo_chat_id: int, assigned_user_id: int|null, department_id: int|null, status: string, url: string, channel_id: string, channel_type: string, accepted_at: string|null, finished_at: string|null, updated_at: string|null, client: array{name: string, description: string, has_contacts: bool}|null}> Список разрешённых чатов.
+     * @return Collection<int, array{
+     *      id: int,
+     *      jivo_chat_id: int,
+     *      assigned_user_id: int|null,
+     *      department_id: int|null,
+     *      status: string,
+     *      url: string,
+     *      channel_id: string,
+     *      channel_type: string,
+     *      accepted_at: string|null,
+     *      finished_at: string|null,
+     *      updated_at: string|null,
+     *      rating_pending: bool,
+     *      rating: array{
+     *          value: string,
+     *          comment: string|null
+     *      }|null,
+     *      client: array{
+     *          name: string,
+     *          description: string,
+     *          has_contacts: bool
+     *      }|null
+     * }> Список разрешённых чатов.
      */
     public function getLatestChats(User $user): Collection
     {
@@ -42,30 +65,70 @@ class JivoChatService
                 'accepted_at',
                 'finished_at',
                 'updated_at',
+                'meta',
             ])
             ->with('client:id,name,description,has_contacts')
+            ->with([
+                'ratings' => fn (HasMany $query) => $query
+                    ->select(['id', 'jivo_chat_id', 'rating', 'comment', 'created_at'])
+                    ->latest('created_at')
+                    ->latest('id'),
+            ])
             ->latest('updated_at')
             ->latest('id')
             ->limit(100)
             ->get()
-            ->map(fn (JivoChat $chat): array => [
-                'id' => $chat->id,
-                'jivo_chat_id' => $chat->jivo_chat_id,
-                'assigned_user_id' => $chat->assigned_user_id,
-                'department_id' => $chat->department_id,
-                'status' => $chat->status,
-                'url' => $chat->url,
-                'channel_id' => $chat->channel_id,
-                'channel_type' => $chat->channel_type,
-                'accepted_at' => $chat->accepted_at?->toIso8601String(),
-                'finished_at' => $chat->finished_at?->toIso8601String(),
-                'updated_at' => $chat->updated_at?->toIso8601String(),
-                'client' => $chat->client === null ? null : [
-                    'name' => $chat->client->name,
-                    'description' => $chat->client->description,
-                    'has_contacts' => $chat->client->has_contacts,
-                ],
-            ]);
+            ->map(function (JivoChat $chat): array {
+                $latestRating = $chat->ratings->first();
+
+                /** @var array{
+                 *      id: int,
+                 *      jivo_chat_id: int,
+                 *      assigned_user_id: int|null,
+                 *      department_id: int|null,
+                 *      status: string,
+                 *      url: string,
+                 *      channel_id: string,
+                 *      channel_type: string,
+                 *      accepted_at: string|null,
+                 *      finished_at: string|null,
+                 *      updated_at: string|null,
+                 *      rating_pending: bool,
+                 *      rating: array{value: string, comment: string|null}|null,
+                 *      client: array{name: string, description: string, has_contacts: bool}|null
+                 * } $data
+                 */
+                $data = [
+                    'id' => $chat->id,
+                    'jivo_chat_id' => $chat->jivo_chat_id,
+                    'assigned_user_id' => $chat->assigned_user_id,
+                    'department_id' => $chat->department_id,
+                    'status' => $chat->status,
+                    'url' => $chat->url,
+                    'channel_id' => $chat->channel_id,
+                    'channel_type' => $chat->channel_type,
+                    'accepted_at' => $chat->accepted_at?->toIso8601String(),
+                    'finished_at' => $chat->finished_at?->toIso8601String(),
+                    'updated_at' => $chat->updated_at?->toIso8601String(),
+                    'rating_pending' => $chat->status === 'closed'
+                        && ($chat->meta['close_event_sent'] ?? false)
+                        && ! ($chat->meta['init_rate_sent'] ?? false),
+                    'rating' => in_array($chat->status, ['closed', 'finished'], true)
+                        && $latestRating !== null
+                        ? [
+                            'value' => (string) $latestRating->rating->value,
+                            'comment' => $latestRating->comment,
+                        ]
+                        : null,
+                    'client' => $chat->client === null ? null : [
+                        'name' => $chat->client->name,
+                        'description' => $chat->client->description,
+                        'has_contacts' => $chat->client->has_contacts,
+                    ],
+                ];
+
+                return $data;
+            });
     }
 
     /**

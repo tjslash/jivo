@@ -36,7 +36,24 @@ interface ChatMessageUnfinished {
 
 interface Chat {
     id: number;
+    rating: {
+        value: 'bad' | 'badnormal' | 'normal' | 'goodnormal' | 'good';
+        comment: string | null;
+    } | null;
 }
+
+interface ChatRating {
+    value: 'bad' | 'badnormal' | 'normal' | 'goodnormal' | 'good';
+    comment: string | null;
+}
+
+const ratingTitles: Record<ChatRating['value'], string> = {
+    bad: 'Плохо',
+    badnormal: 'Скорее плохо',
+    normal: 'Нормально',
+    goodnormal: 'Скорее хорошо',
+    good: 'Хорошо',
+};
 
 const props = defineProps<{
     apiUrlTemplate: string;
@@ -45,6 +62,7 @@ const props = defineProps<{
 
 const messages = ref<ChatMessage[]>([]);
 const selectedChatId = ref<number | null>(null);
+const selectedChatRating = ref<ChatRating | null>(null);
 const loading = ref(false);
 const error = ref('');
 const retryingMessageId = ref<number | null>(null);
@@ -71,11 +89,23 @@ function handleChatSelected(event: Event): void {
     const chat = (event as CustomEvent<Chat>).detail;
 
     selectedChatId.value = chat.id;
+    selectedChatRating.value = chat.rating ?? null;
     messages.value = [];
     typing.value = false;
     messageUnfinished.value = null;
     subscribeToChat(chat.id);
     void loadMessages(chat.id, true);
+}
+
+function handleChatRatingUpdated(event: Event): void {
+    const detail = (
+        event as CustomEvent<{ chatId: number; rating: ChatRating | null }>
+    ).detail;
+
+    if (detail.chatId === selectedChatId.value) {
+        selectedChatRating.value = detail.rating;
+        void scrollToLatestMessage();
+    }
 }
 
 function subscribeToChat(chatId: number): void {
@@ -391,6 +421,7 @@ onMounted(() => {
     });
 
     window.addEventListener('chat-selected', handleChatSelected);
+    window.addEventListener('chat-rating-updated', handleChatRatingUpdated);
     window.addEventListener('chat-message-sending', handleMessageSending);
     window.addEventListener('chat-message-sent', handleMessageSent);
     window.addEventListener(
@@ -404,6 +435,7 @@ onMounted(() => {
 onUnmounted(() => {
     componentIsMounted = false;
     window.removeEventListener('chat-selected', handleChatSelected);
+    window.removeEventListener('chat-rating-updated', handleChatRatingUpdated);
     window.removeEventListener('chat-message-sending', handleMessageSending);
     window.removeEventListener('chat-message-sent', handleMessageSent);
     window.removeEventListener(
@@ -440,7 +472,10 @@ onUnmounted(() => {
                 Повторить
             </button>
         </div>
-        <div v-else-if="messages.length === 0" class="chat-message-state">
+        <div
+            v-else-if="messages.length === 0 && !selectedChatRating"
+            class="chat-message-state"
+        >
             В этом чате пока нет сообщений.
         </div>
         <template v-else>
@@ -558,6 +593,22 @@ onUnmounted(() => {
                     <span>{{ messageTime(messageUnfinished.timestamp) }}</span>
                 </div>
             </div>
+            <section
+                v-if="selectedChatRating"
+                class="chat-rating"
+                aria-label="Оценка чата"
+            >
+                <div class="chat-rating__title">
+                    Оценка клиента:
+                    {{ ratingTitles[selectedChatRating.value] }}
+                </div>
+                <p
+                    v-if="selectedChatRating.comment"
+                    class="chat-rating__comment"
+                >
+                    {{ selectedChatRating.comment }}
+                </p>
+            </section>
         </template>
     </div>
 </template>
