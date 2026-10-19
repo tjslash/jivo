@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 
-type MessageStatus = 'sended' | 'delivered' | 'seen';
+type MessageStatus = 'sended' | 'delivered' | 'seen' | 'failed';
 
 const statusTitles: Record<MessageStatus, string> = {
     sended: 'Отправлено',
     delivered: 'Доставлено',
     seen: 'Прочитано',
+    failed: 'Не отправлено',
 };
 
 interface ChatMessage {
@@ -545,7 +546,8 @@ onUnmounted(() => {
                     <button
                         v-if="
                             message.direction === 'outgoing' &&
-                            message.status === 'sended' &&
+                            (message.status === 'sended' ||
+                                message.status === 'failed') &&
                             !message.pending
                         "
                         class="message-retry"
@@ -564,7 +566,10 @@ onUnmounted(() => {
                     >
                         <i>✓</i>
                         <i
-                            v-if="message.status !== 'sended'"
+                            v-if="
+                                message.status !== 'sended' &&
+                                message.status !== 'failed'
+                            "
                             class="message-status__second"
                             >✓</i
                         >

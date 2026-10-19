@@ -5,6 +5,7 @@ namespace App\Services\Jivo;
 use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
+use App\Exceptions\JivoDeliveryException;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
@@ -341,26 +342,40 @@ class JivoChatProcessor
 
         if (app()->environment('production')) {
             try {
-                $provider_id = config('services.jivo.provider_id');
-                $bot_token = config('services.jivo.bot_token');
-                $response = Http::post(
-                    "https://bot.jivosite.com/webhooks/{$provider_id}/{$bot_token}",
-                    $payload,
-                );
-
-                if ($response->successful()) {
-                    $message->update(['status' => JivoMessageStatus::Delivered]);
-                }
+                $providerId = config('services.jivo.provider_id');
+                $botToken = config('services.jivo.bot_token');
+                $response = Http::connectTimeout(5)
+                    ->timeout(15)
+                    ->post(
+                        "https://bot.jivosite.com/webhooks/{$providerId}/{$botToken}",
+                        $payload,
+                    );
             } catch (ConnectionException $exception) {
                 Log::channel('jivo')->error('Jivo message delivery failed', [
                     'message_id' => $message->id,
                     'exception' => $exception->getMessage(),
                 ]);
 
+                throw new JivoDeliveryException('Jivo недоступен.', $exception);
+            }
+
+            if (! $response->successful()) {
+                Log::channel('jivo')->error('Jivo rejected message', [
+                    'message_id' => $message->id,
+                    'status' => $response->status(),
+                    'response' => $response->body(),
+                ]);
+
+                if ($response->serverError() || $response->status() === 429) {
+                    throw new JivoDeliveryException("Jivo вернул статус {$response->status()}.");
+                }
+
                 broadcast(new JivoMessageCreated($message->fresh()));
 
                 return;
             }
+
+            $message->update(['status' => JivoMessageStatus::Delivered]);
         } else {
             $message->update(['status' => JivoMessageStatus::Delivered]);
         }
