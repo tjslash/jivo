@@ -10,18 +10,20 @@
         @can('chats.view.own')
             <a href="{{ route('chat.index') }}" class="{{ request()->routeIs('chat.*') ? 'active' : '' }}">
                 <span class="txt">Чаты</span>
-                <span class="badge">3</span>
+                <!-- <span class="badge">3</span> -->
             </a>
         @endcan
-        <a href="#" class="{{ request()->routeIs('stats') ? 'active' : '' }}">
+        <!-- <a href="#" class="{{ request()->routeIs('stats') ? 'active' : '' }}">
             <span class="txt">Статистика</span>
-        </a>
-        <a href="#" class="{{ request()->routeIs('journal') ? 'active' : '' }}">
+        </a> -->
+        <!-- <a href="#" class="{{ request()->routeIs('journal') ? 'active' : '' }}">
             <span class="txt">Журнал</span>
-        </a>
-        <a href="#" class="{{ request()->routeIs('settings') ? 'active' : '' }}">
-            <span class="txt">Настройки</span>
-        </a>
+        </a> -->
+        @can('manage-settings')
+            <a href="{{ route('settings.distribution-rules.index') }}" class="{{ request()->routeIs('settings.distribution-rules.*') ? 'active' : '' }}">
+                <span class="txt">Правила распределения</span>
+            </a>
+        @endcan
         @can('manage-access')
             <a href="{{ route('access.roles.index') }}" class="{{ request()->routeIs('access.*') ? 'active' : '' }}">
                 <span class="txt">Роли и права</span>
@@ -32,9 +34,9 @@
                 <span class="txt">Виджет Jivo</span>
             </a>
         @endcan
-        <a href="#" class="{{ request()->routeIs('profile') ? 'active' : '' }}">
+        <!-- <a href="#" class="{{ request()->routeIs('profile') ? 'active' : '' }}">
             <span class="txt">Профиль</span>
-        </a>
+        </a> -->
     </nav>
     <div class="user">
         <b>{{ auth()->user()->name }}</b>

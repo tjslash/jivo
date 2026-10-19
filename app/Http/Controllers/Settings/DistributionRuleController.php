@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Http\Controllers\Settings;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\SaveDistributionRuleRequest;
+use App\Models\Department;
+use App\Models\DistributionRule;
+use App\Models\User;
+use App\Services\Distribution\DistributionRuleParser;
+use App\Support\AccessControl;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+class DistributionRuleController extends Controller
+{
+    /**
+     * Показывает визуальный конструктор правил распределения.
+     */
+    public function index(): View
+    {
+        return view('settings.distribution-rules');
+    }
+
+    /**
+     * Возвращает правила и доступные для настройки отделы и сотрудников.
+     */
+    public function data(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', DistributionRule::class);
+
+        $user = $request->user();
+        $canManageAll = AccessControl::hasPermission($user, 'settings.manage.all');
+        $departments = Department::query()
+            ->when(! $canManageAll, fn (Builder $query) => $query->where('rop_id', $user->id))
+            ->with('users:id,name')
+            ->orderBy('name')
+            ->get(['id', 'name', 'rop_id']);
+        $departmentIds = $departments->modelKeys();
+
+        $rules = DistributionRule::query()
+            ->when(
+                $canManageAll,
+                fn (Builder $query) => $query->where(function (Builder $query): void {
+                    $query->whereNull('department_id')
+                        ->orWhereIn('department_id', Department::query()->select('id'));
+                }),
+                fn (Builder $query) => $query->whereIn('department_id', $departmentIds),
+            )
+            ->orderBy('priority')
+            ->orderBy('id')
+            ->get()
+            ->map(function (DistributionRule $rule): array {
+                $conditions = $rule->conditions ?? [];
+                $actions = $rule->actions ?? [];
+
+                return [
+                    'id' => $rule->id,
+                    'name' => $rule->name,
+                    'department_id' => $rule->department_id,
+                    'conditions' => [
+                        'match' => $conditions['match'] ?? 'all',
+                        'items' => $conditions['items'] ?? [],
+                    ],
+                    'actions' => [
+                        'department_id' => (int) ($actions['department_id'] ?? 0),
+                        'user_id' => isset($actions['user_id']) ? (int) $actions['user_id'] : null,
+                    ],
+                    'is_active' => $rule->is_active,
+                    'priority' => $rule->priority,
+                ];
+            });
+
+        $employees = $departments->flatMap(
+            fn (Department $department) => $department->users->map(fn (User $employee): array => [
+                'id' => $employee->id,
+                'name' => $employee->name,
+                'department_id' => $department->id,
+            ]),
+        )->values();
+
+        return response()->json([
+            'rules' => $rules,
+            'departments' => $departments->map(fn (Department $department): array => [
+                'id' => $department->id,
+                'name' => $department->name,
+            ])->values(),
+            'employees' => $employees,
+            'can_manage_all' => $canManageAll,
+        ]);
+    }
+
+    /**
+     * Создаёт правило после проверки условий и доступных отделов.
+     *
+     * @param  SaveDistributionRuleRequest  $request  Проверенные данные правила.
+     */
+    public function store(
+        SaveDistributionRuleRequest $request,
+        DistributionRuleParser $parser,
+    ): JsonResponse {
+        $validated = $request->validated();
+        $validated['conditions'] = $this->parseConditions($validated['conditions'], $parser);
+        $this->authorizeDepartments($request->user(), $validated);
+
+        $rule = DistributionRule::query()->create($validated);
+
+        return response()->json(['rule' => $rule], 201);
+    }
+
+    /**
+     * Обновляет существующее правило.
+     *
+     * @param  SaveDistributionRuleRequest  $request  Проверенные данные правила.
+     * @param  DistributionRule  $distributionRule  Изменяемое правило.
+     */
+    public function update(
+        SaveDistributionRuleRequest $request,
+        DistributionRule $distributionRule,
+        DistributionRuleParser $parser,
+    ): JsonResponse {
+        $validated = $request->validated();
+        $validated['conditions'] = $this->parseConditions($validated['conditions'], $parser);
+        $this->authorizeDepartments($request->user(), $validated);
+
+        $distributionRule->update($validated);
+
+        return response()->json(['rule' => $distributionRule->fresh()], 200);
+    }
+
+    /**
+     * Удаляет выбранное правило.
+     *
+     * @param  DistributionRule  $distributionRule  Удаляемое правило.
+     */
+    public function destroy(Request $request, DistributionRule $distributionRule): JsonResponse
+    {
+        Gate::authorize('delete', $distributionRule);
+        $distributionRule->delete();
+
+        return response()->json(['result' => 'ok']);
+    }
+
+    /**
+     * Проверяет доступ к области правила, целевому отделу и назначенному сотруднику.
+     *
+     * @param  User  $user  Пользователь, выполняющий изменение.
+     * @param  array<string, mixed>  $data  Проверенные данные правила.
+     *
+     * @throws ValidationException Если сотрудник не состоит в целевом отделе.
+     */
+    private function authorizeDepartments(User $user, array $data): void
+    {
+        Gate::forUser($user)->authorize('manageRuleScope', [
+            DistributionRule::class,
+            $data['department_id'],
+        ]);
+
+        /** @var Department $targetDepartment */
+        $targetDepartment = Department::query()->findOrFail($data['actions']['department_id']);
+        Gate::forUser($user)->authorize('manageDepartment', [
+            DistributionRule::class,
+            $targetDepartment,
+        ]);
+
+        $employeeId = $data['actions']['user_id'] ?? null;
+
+        if (
+            $employeeId !== null
+            && ! $targetDepartment->users()->whereKey($employeeId)->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'actions.user_id' => 'Выбранный сотрудник не состоит в целевом отделе.',
+            ]);
+        }
+    }
+
+    /**
+     * Проверяет условия и существование выбранного отдела.
+     *
+     * @param  array<string, mixed>  $conditions  Введённые условия.
+     * @return array{match: string, items: list<array{field: string, operator: string, value: string}>} Нормализованные условия.
+     */
+    private function parseConditions(array $conditions, DistributionRuleParser $parser): array
+    {
+        try {
+            $parsedConditions = $parser->parse($conditions);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'conditions' => $exception->getMessage(),
+            ]);
+        }
+
+        foreach ($parsedConditions['items'] as $index => $condition) {
+            if (
+                $condition['field'] === 'department'
+                && ! Department::query()->whereKey($condition['value'])->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    "conditions.items.{$index}.value" => 'Выбранный отдел не существует.',
+                ]);
+            }
+        }
+
+        return $parsedConditions;
+    }
+}

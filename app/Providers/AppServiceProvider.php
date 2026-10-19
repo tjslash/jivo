@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Models\Department;
+use App\Models\DistributionRule;
 use App\Models\JivoChat;
 use App\Models\User;
 use App\Policies\AuditLogPolicy;
 use App\Policies\ChatPolicy;
 use App\Policies\DepartmentPolicy;
+use App\Policies\DistributionRulePolicy;
 use App\Policies\SettingsPolicy;
 use App\Policies\StatisticsPolicy;
 use App\Policies\UserPolicy;
@@ -39,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(JivoChat::class, ChatPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Department::class, DepartmentPolicy::class);
+        Gate::policy(DistributionRule::class, DistributionRulePolicy::class);
 
         Gate::define('view-settings', fn (User $user): bool => app(SettingsPolicy::class)->view($user));
         Gate::define('manage-settings', fn (User $user): bool => app(SettingsPolicy::class)->update($user));

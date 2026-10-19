@@ -9,6 +9,7 @@ use App\Exceptions\JivoDeliveryException;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
+use App\Services\Distribution\DistributionRuleEngine;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class JivoChatProcessor
 {
+    public function __construct(
+        private readonly DistributionRuleEngine $distributionRuleEngine,
+    ) {}
+
     /**
      * Закрывает чат через Bot API Jivo и обновляет его локальное состояние.
      *
@@ -173,6 +178,13 @@ class JivoChatProcessor
         $sender = $payload['sender'] ?? [];
         $senderId = $sender['id'] ?? null;
         $jivoChatId = $payload['chat_id'] ?? null;
+        $channel = is_array($payload['channel'] ?? null) ? $payload['channel'] : [];
+        $channelIdValue = $payload['channel_id'] ?? $channel['id'] ?? $publicId;
+        $channelTypeValue = $payload['channel_type'] ?? $channel['type'] ?? null;
+        $channelId = is_string($channelIdValue) || is_int($channelIdValue)
+            ? (string) $channelIdValue
+            : $publicId;
+        $channelType = is_string($channelTypeValue) ? $channelTypeValue : null;
         $incomingMessage = $payload['message'] ?? [];
         $messageType = strtoupper((string) ($incomingMessage['type'] ?? 'TEXT'));
         $messageText = $incomingMessage['text'] ?? null;
@@ -180,25 +192,38 @@ class JivoChatProcessor
         $messageLatitude = $incomingMessage['latitude'] ?? null;
         $messageLongitude = $incomingMessage['longitude'] ?? null;
 
-        $client = JivoClient::updateOrCreate(
-            ['jivo_client_id' => (string) $senderId],
-            [
-                'name' => $sender['name'] ?? null,
-                'has_contacts' => (bool) ($sender['has_contacts'] ?? false),
-            ],
-        );
+        $client = JivoClient::firstOrNew(['jivo_client_id' => (string) $senderId]);
+        $client->name = is_string($sender['name'] ?? null) ? $sender['name'] : $client->name;
+        $client->has_contacts = (bool) ($sender['has_contacts'] ?? $client->has_contacts ?? false);
+
+        if (is_string($sender['city'] ?? null)) {
+            $client->city = mb_substr(trim($sender['city']), 0, 32);
+        }
+
+        $clientMeta = $client->meta ?? [];
+        $region = $sender['region'] ?? null;
+
+        if (is_string($region) && trim($region) !== '') {
+            $clientMeta['region'] = trim($region);
+        }
+
+        $client->meta = $clientMeta;
+        $client->save();
 
         $chat = JivoChat::firstOrCreate(
             ['jivo_chat_id' => (string) $jivoChatId],
             [
                 'jivo_client_id' => $client->jivo_client_id,
                 'client_id' => $client->id,
+                'channel_id' => $channelId,
+                'channel_type' => $channelType,
                 'url' => $sender['url'] ?? null,
                 'status' => 'active',
                 'accepted_at' => now(),
                 'meta' => ['public_id' => $publicId],
             ],
         );
+        $isNewChat = $chat->wasRecentlyCreated;
 
         if (
             (! is_string($messageText) || $messageText === '')
@@ -227,6 +252,13 @@ class JivoChatProcessor
         ]);
 
         $chat->touch();
+
+        if ($isNewChat) {
+            $this->distributionRuleEngine->apply(
+                $chat,
+                is_string($messageText) ? $messageText : '',
+            );
+        }
 
         broadcast(new JivoMessageCreated($message->fresh()));
         broadcast(new JivoChatListUpdated($chat->id));

@@ -23,7 +23,7 @@ class DistributionRuleFactory extends Factory
             'conditions' => json_encode([], JSON_THROW_ON_ERROR),
             'actions' => json_encode([], JSON_THROW_ON_ERROR),
             'ai_description' => fake()->paragraph(),
-            'is_active' => true,
+            'is_active' => false,
             'priority' => fake()->numberBetween(0, 100),
         ];
     }
