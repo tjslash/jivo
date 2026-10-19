@@ -3,6 +3,7 @@ import ChatMessages from './components/ChatMessages.vue';
 import ChatSidebar from './components/ChatSidebar.vue';
 import ChatComposer from './components/ChatComposer.vue';
 import ChatCloseButton from './components/ChatCloseButton.vue';
+import ChatRatingRequestButton from './components/ChatRatingRequestButton.vue';
 import AccessRoles from './components/access/AccessRoles.vue';
 import AccessRoleCreate from './components/access/AccessRoleCreate.vue';
 import AccessRoleEdit from './components/access/AccessRoleEdit.vue';
@@ -32,6 +33,16 @@ if (typeof document !== 'undefined') {
         createApp(ChatCloseButton, {
             closeUrlTemplate: chatClose.dataset.closeUrl,
         }).mount(chatClose);
+    }
+
+    const ratingRequest = document.querySelector<HTMLElement>(
+        '#chat-rating-request-app',
+    );
+
+    if (ratingRequest?.dataset.requestUrl) {
+        createApp(ChatRatingRequestButton, {
+            requestUrlTemplate: ratingRequest.dataset.requestUrl,
+        }).mount(ratingRequest);
     }
 
     const messages = document.querySelector<HTMLElement>('#chat-messages-app');

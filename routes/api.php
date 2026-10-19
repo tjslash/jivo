@@ -15,6 +15,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('chats/{chat}/close', [ChatController::class, 'close'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.close');
+        Route::post('chats/{chat}/rating-request', [ChatController::class, 'requestRating'])
+            ->middleware('can:view,chat')
+            ->name('api.v1.chats.rating-request');
     });
 
     Route::prefix('jivo')->controller(JivoController::class)->group(function (): void {

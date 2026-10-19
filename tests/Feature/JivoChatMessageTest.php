@@ -400,6 +400,42 @@ it('retries a failed rating request without sending close again', function (): v
     expect($events)->toBe(['CLOSE_CHAT', 'INIT_RATE', 'INIT_RATE']);
 });
 
+it('sends INIT_RATE to Jivo when a rating is requested manually', function (): void {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
+    $client = JivoClient::create(['jivo_client_id' => 'client-rate-1']);
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 603,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'status' => 'active',
+    ]);
+
+    app()->detectEnvironment(static fn (): string => 'production');
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::sequence()->push([], 422)->push([], 200),
+    ]);
+
+    $this->postJson("/api/v1/chats/{$chat->id}/rating-request")
+        ->assertStatus(502)
+        ->assertJsonPath('message', 'Jivo не подтвердил запрос оценки. Повторите попытку.');
+
+    $this->postJson("/api/v1/chats/{$chat->id}/rating-request")
+        ->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    Http::assertSentCount(2);
+    Http::assertSent(fn (HttpRequest $request): bool => $request->data()['event'] === 'INIT_RATE'
+        && $request->data()['client_id'] === 'client-rate-1'
+        && $request->data()['chat_id'] === '603');
+    expect($chat->fresh()->status)->toBe('active')
+        ->and($chat->fresh()->meta['init_rate_sent'])->toBeTrue();
+});
+
 it('dispatches a retry for an undelivered outgoing message', function (): void {
     Event::fake();
 
