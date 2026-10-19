@@ -1,0 +1,164 @@
+<?php
+
+use App\Enums\JivoRating;
+use App\Enums\UserStatus;
+use App\Events\JivoChatListUpdated;
+use App\Events\JivoMessageCreated;
+use App\Models\Department;
+use App\Models\DistributionRule;
+use App\Models\JivoChat;
+use App\Models\JivoChatRating;
+use App\Models\User;
+use App\Services\Jivo\JivoChatProcessor;
+use Illuminate\Support\Facades\Event;
+
+it('applies the first matching rule by priority and evaluates chat and employee data', function (): void {
+    Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
+
+    $priorityDepartment = Department::factory()->create();
+    $fallbackDepartment = Department::factory()->create();
+
+    $qualifiedEmployee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $employeeWithoutRating = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $fallbackEmployee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+
+    $priorityDepartment->users()->attach([$qualifiedEmployee->id, $employeeWithoutRating->id]);
+    $fallbackDepartment->users()->attach($fallbackEmployee);
+
+    $ratedChat = JivoChat::factory()->create([
+        'assigned_user_id' => $qualifiedEmployee->id,
+        'department_id' => $priorityDepartment->id,
+        'status' => 'closed',
+    ]);
+    JivoChatRating::factory()->for($ratedChat, 'chat')->create([
+        'rating' => JivoRating::Good,
+    ]);
+
+    JivoChat::factory()->create([
+        'assigned_user_id' => $qualifiedEmployee->id,
+        'department_id' => $priorityDepartment->id,
+        'status' => 'active',
+    ]);
+
+    DistributionRule::factory()->create([
+        'name' => 'Основное правило',
+        'conditions' => [
+            'match' => 'all',
+            'items' => [
+                ['field' => 'channel', 'operator' => 'equals', 'value' => 'avito'],
+                ['field' => 'topic', 'operator' => 'contains', 'value' => 'ремонт'],
+                ['field' => 'city', 'operator' => 'equals', 'value' => 'Москва'],
+                ['field' => 'region', 'operator' => 'equals', 'value' => 'Московская область'],
+                ['field' => 'employee_load', 'operator' => 'equals', 'value' => '1'],
+                ['field' => 'employee_status', 'operator' => 'equals', 'value' => 'available'],
+                ['field' => 'employee_rating', 'operator' => 'equals', 'value' => '5'],
+                ['field' => 'department', 'operator' => 'equals', 'value' => (string) $priorityDepartment->id],
+            ],
+        ],
+        'actions' => [
+            'department_id' => $priorityDepartment->id,
+            'user_id' => null,
+        ],
+        'priority' => 1,
+        'is_active' => true,
+    ]);
+
+    DistributionRule::factory()->create([
+        'name' => 'Резервное правило',
+        'conditions' => [
+            'match' => 'all',
+            'items' => [
+                ['field' => 'channel', 'operator' => 'contains', 'value' => 'avi'],
+            ],
+        ],
+        'actions' => [
+            'department_id' => $fallbackDepartment->id,
+            'user_id' => $fallbackEmployee->id,
+        ],
+        'priority' => 2,
+        'is_active' => true,
+    ]);
+
+    app(JivoChatProcessor::class)->handle([
+        'chat_id' => '90210',
+        'channel_type' => 'avito',
+        'sender' => [
+            'id' => 'client-90210',
+            'name' => 'Клиент',
+            'city' => 'Москва',
+            'region' => 'Московская область',
+        ],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Нужен ремонт двигателя',
+        ],
+    ], 'public-channel');
+
+    $chat = JivoChat::query()->where('jivo_chat_id', 90210)->firstOrFail();
+
+    expect($chat->department_id)->toBe($priorityDepartment->id)
+        ->and($chat->assigned_user_id)->toBe($qualifiedEmployee->id)
+        ->and($chat->channel_type)->toBe('avito')
+        ->and($chat->client->meta['region'])->toBe('Московская область');
+});
+
+it('skips an unavailable employee and continues to the next matching rule', function (): void {
+    Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
+
+    $unavailableDepartment = Department::factory()->create();
+    $availableDepartment = Department::factory()->create();
+    $unavailableEmployee = User::factory()->create([
+        'status' => UserStatus::Vacation,
+    ]);
+    $availableEmployee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $unavailableDepartment->users()->attach($unavailableEmployee);
+    $availableDepartment->users()->attach($availableEmployee);
+
+    foreach ([
+        [
+            'priority' => 1,
+            'department' => $unavailableDepartment,
+            'employee' => $unavailableEmployee,
+        ],
+        [
+            'priority' => 2,
+            'department' => $availableDepartment,
+            'employee' => $availableEmployee,
+        ],
+    ] as $ruleData) {
+        DistributionRule::factory()->create([
+            'conditions' => [
+                'match' => 'all',
+                'items' => [
+                    ['field' => 'channel', 'operator' => 'equals', 'value' => 'avito'],
+                ],
+            ],
+            'actions' => [
+                'department_id' => $ruleData['department']->id,
+                'user_id' => $ruleData['employee']->id,
+            ],
+            'priority' => $ruleData['priority'],
+            'is_active' => true,
+        ]);
+    }
+
+    app(JivoChatProcessor::class)->handle([
+        'chat_id' => '90211',
+        'channel_type' => 'avito',
+        'sender' => ['id' => 'client-90211'],
+        'message' => ['type' => 'TEXT', 'text' => 'Вопрос по детали'],
+    ], 'public-channel');
+
+    $chat = JivoChat::query()->where('jivo_chat_id', 90211)->firstOrFail();
+
+    expect($chat->department_id)->toBe($availableDepartment->id)
+        ->and($chat->assigned_user_id)->toBe($availableEmployee->id);
+});

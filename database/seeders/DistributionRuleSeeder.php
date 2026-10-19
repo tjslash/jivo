@@ -13,10 +13,27 @@ class DistributionRuleSeeder extends Seeder
      */
     public function run(): void
     {
+        $departmentId = Department::query()->inRandomOrder()->value('id');
+
+        if ($departmentId === null) {
+            return;
+        }
+
         DistributionRule::factory()
             ->count(10)
             ->create([
-                'department_id' => Department::query()->inRandomOrder()->value('id'),
+                'department_id' => $departmentId,
+                'conditions' => [
+                    'match' => 'all',
+                    'items' => [
+                        ['field' => 'channel', 'operator' => 'equals', 'value' => '__unconfigured__'],
+                    ],
+                ],
+                'actions' => [
+                    'department_id' => $departmentId,
+                    'user_id' => null,
+                ],
+                'is_active' => false,
             ]);
     }
 }

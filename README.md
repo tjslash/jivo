@@ -41,6 +41,8 @@ https://itblag.github.io/jivo/technical-specifications.html
 ## 📚 Документация
 
 - [Авторизация через CRM itblag.ru](https://itblag.github.io/jivo/pages/oauth.html) — схема входа, контракт обмена токеном, настройки и диагностика.
+- [Интеграция сервиса с Jivo](https://itblag.github.io/jivo/pages/jivo-integration.html) — события обмена, обработка сообщений и правила для вложений.
+- [Распределение обращений Jivo](https://itblag.github.io/jivo/pages/distribution-rules.html) — настройка визуальных правил, порядок назначения и ограничения движка.
 - [Качество кода и тестирование](https://itblag.github.io/jivo/pages/code-quality.html) — инструменты проверок, команды запуска и порядок выполнения тестов.
 
 ## 📚 Прототип

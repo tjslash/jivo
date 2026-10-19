@@ -1,13 +1,18 @@
 <?php
 
 use App\Enums\JivoRating;
+use App\Enums\UserStatus;
+use App\Events\JivoAgentInfo;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
+use App\Models\Department;
+use App\Models\DistributionRule;
 use App\Models\JivoChat;
 use App\Models\JivoChatRating;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
+use App\Models\User;
 use App\Services\Jivo\JivoWebhookProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -145,6 +150,95 @@ it('stores one message when Jivo delivers one message webhook', function (): voi
         ->and($message->jivo_chat_id)->toBe($chat->jivo_chat_id)
         ->and($message->chat_id)->toBe($chat->id)
         ->and($chat->client->is($client))->toBeTrue();
+});
+
+it('applies distribution rules to a new webhook chat using its chat and geography data', function (): void {
+    config(['queue.default' => 'sync']);
+
+    $department = Department::factory()->create();
+    $employee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $department->users()->attach($employee);
+
+    $rule = DistributionRule::factory()->create([
+        'conditions' => [
+            'match' => 'all',
+            'items' => [
+                ['field' => 'channel', 'operator' => 'equals', 'value' => 'widget'],
+                ['field' => 'topic', 'operator' => 'contains', 'value' => 'доставк'],
+                ['field' => 'city', 'operator' => 'equals', 'value' => 'Москва'],
+                ['field' => 'region', 'operator' => 'equals', 'value' => 'Московская область'],
+            ],
+        ],
+        'actions' => [
+            'department_id' => $department->id,
+            'user_id' => $employee->id,
+        ],
+        'priority' => 1,
+        'is_active' => true,
+    ]);
+
+    Event::fake([JivoAgentInfo::class, JivoChatListUpdated::class, JivoMessageCreated::class]);
+
+    $payload = [
+        'event' => 'CLIENT_MESSAGE',
+        'chat_id' => 990101,
+        'sender' => [
+            'id' => 'client-990101',
+            'name' => 'Клиент',
+        ],
+        'channel' => [
+            'id' => 'widget-1',
+            'type' => 'widget',
+        ],
+        'session' => [
+            'geoip' => [
+                'city' => 'Москва',
+                'region' => 'Московская область',
+            ],
+        ],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Вопрос по доставке',
+            'timestamp' => now()->timestamp,
+        ],
+    ];
+
+    $this->postJson('/api/v1/jivo/webhook', $payload)->assertOk();
+
+    $chat = JivoChat::query()->where('jivo_chat_id', 990101)->firstOrFail();
+
+    expect($chat->department_id)->toBe($department->id)
+        ->and($chat->assigned_user_id)->toBe($employee->id)
+        ->and($chat->client->city)->toBe('Москва')
+        ->and($chat->client->meta['region'])->toBe('Московская область');
+
+    Event::assertDispatched(
+        JivoAgentInfo::class,
+        fn (JivoAgentInfo $event): bool => $event->chat->assigned_user_id === $employee->id,
+    );
+
+    $otherDepartment = Department::factory()->create();
+    $otherEmployee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $otherDepartment->users()->attach($otherEmployee);
+    $rule->update([
+        'actions' => [
+            'department_id' => $otherDepartment->id,
+            'user_id' => $otherEmployee->id,
+        ],
+    ]);
+
+    $payload['message']['text'] = 'Дополнение к вопросу по доставке';
+    $this->postJson('/api/v1/jivo/webhook', $payload)->assertOk();
+
+    $chat->refresh();
+
+    expect($chat->department_id)->toBe($department->id)
+        ->and($chat->assigned_user_id)->toBe($employee->id)
+        ->and($chat->messages()->count())->toBe(2);
 });
 
 it('allows one Jivo client to have multiple chats', function (): void {

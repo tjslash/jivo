@@ -14,6 +14,7 @@ use App\Events\JivoMessageUnfinished;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
+use App\Services\Distribution\DistributionRuleEngine;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -23,6 +24,10 @@ use Illuminate\Support\Facades\Log;
  */
 class JivoWebhookProcessor
 {
+    public function __construct(
+        private readonly DistributionRuleEngine $distributionRuleEngine,
+    ) {}
+
     /**
      * Обрабатывает payload события Jivo.
      *
@@ -62,13 +67,29 @@ class JivoWebhookProcessor
     protected function handleClientMessage(array $payload): void
     {
         $chatModel = DB::transaction(function () use ($payload): JivoChat {
-            $sender = $payload['sender'] ?? [];
-            $channel = $payload['channel'] ?? [];
-            $message = $payload['message'] ?? [];
+            $sender = is_array($payload['sender'] ?? null) ? $payload['sender'] : [];
+            $visitor = is_array($payload['visitor'] ?? null) ? $payload['visitor'] : [];
+            $sender = [...$visitor, ...$sender];
+            $sender['id'] ??= $sender['number'] ?? $payload['client_id'] ?? null;
+
+            $session = is_array($payload['session'] ?? null) ? $payload['session'] : [];
+            $geoip = is_array($session['geoip'] ?? null) ? $session['geoip'] : [];
+            $sender['city'] ??= $geoip['city'] ?? null;
+            $sender['region'] ??= $geoip['region'] ?? $geoip['region_name'] ?? null;
+
+            $channel = is_array($payload['channel'] ?? null) ? $payload['channel'] : [];
+            $message = is_array($payload['message'] ?? null) ? $payload['message'] : [];
 
             $clientModel = $this->upsertClient($sender);
             $chatModel = $this->upsertChat($payload, $sender, $channel, $clientModel);
             $messageModel = JivoMessage::create($this->buildMessageData($chatModel, $clientModel, $message));
+
+            if ($chatModel->wasRecentlyCreated) {
+                $this->distributionRuleEngine->apply(
+                    $chatModel,
+                    is_string($message['text'] ?? null) ? $message['text'] : '',
+                );
+            }
 
             broadcast(new JivoMessageCreated($messageModel->fresh()));
 
@@ -222,22 +243,47 @@ class JivoWebhookProcessor
      */
     private function upsertClient(array $sender): JivoClient
     {
-        $clientData = [
-            'jivo_client_id' => (string) $sender['id'],
-            'name' => $sender['name'] ?? null,
-            'description' => $sender['description'] ?? null,
-            'has_contacts' => (bool) ($sender['has_contacts'] ?? false),
-            'meta' => $this->encodeMeta([
-                'user_token' => $sender['user_token'] ?? null,
-                'custom_data' => $sender['custom_data'] ?? null,
-            ]),
-        ];
+        $clientMeta = [];
 
-        JivoClient::query()->upsert([$clientData], ['jivo_client_id']);
+        foreach (['user_token', 'custom_data'] as $metaKey) {
+            if (array_key_exists($metaKey, $sender)) {
+                $clientMeta[$metaKey] = $sender[$metaKey];
+            }
+        }
 
-        return JivoClient::query()
-            ->where('jivo_client_id', $clientData['jivo_client_id'])
-            ->firstOrFail();
+        $region = $sender['region'] ?? null;
+
+        if (is_string($region) && trim($region) !== '') {
+            $clientMeta['region'] = trim($region);
+        }
+
+        $city = $sender['city'] ?? null;
+        $city = is_string($city) && trim($city) !== ''
+            ? mb_substr(trim($city), 0, 32)
+            : null;
+
+        $client = JivoClient::query()->firstOrCreate(
+            ['jivo_client_id' => (string) $sender['id']],
+            [
+                'name' => $sender['name'] ?? null,
+                'description' => $sender['description'] ?? null,
+                'has_contacts' => (bool) ($sender['has_contacts'] ?? false),
+                'city' => $city,
+                'meta' => $clientMeta,
+            ],
+        );
+
+        if (! $client->wasRecentlyCreated) {
+            $client->fill([
+                'name' => $sender['name'] ?? $client->name,
+                'description' => $sender['description'] ?? $client->description,
+                'has_contacts' => (bool) ($sender['has_contacts'] ?? $client->has_contacts),
+                'city' => $city ?? $client->city,
+                'meta' => [...($client->meta ?? []), ...$clientMeta],
+            ])->save();
+        }
+
+        return $client;
     }
 
     /**
@@ -268,11 +314,10 @@ class JivoWebhookProcessor
             'meta' => $this->encodeMeta([]),
         ];
 
-        JivoChat::query()->upsert([$chatData], ['jivo_chat_id']);
-
-        return JivoChat::query()
-            ->where('jivo_chat_id', $chatData['jivo_chat_id'])
-            ->firstOrFail();
+        return JivoChat::query()->updateOrCreate(
+            ['jivo_chat_id' => $chatData['jivo_chat_id']],
+            $chatData,
+        );
     }
 
     /**

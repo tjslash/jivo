@@ -9,6 +9,7 @@ import AccessRoleCreate from './components/access/AccessRoleCreate.vue';
 import AccessRoleEdit from './components/access/AccessRoleEdit.vue';
 import AccessPermissions from './components/access/AccessPermissions.vue';
 import AccessUsers from './components/access/AccessUsers.vue';
+import DistributionRules from './components/settings/DistributionRules.vue';
 
 if (typeof document !== 'undefined') {
     const sidebar = document.querySelector<HTMLElement>('#chat-sidebar-app');
@@ -101,5 +102,15 @@ if (typeof document !== 'undefined') {
         createApp(AccessUsers, {
             csrfToken: accessUsers.dataset.csrfToken,
         }).mount(accessUsers);
+    }
+
+    const distributionRules = document.querySelector<HTMLElement>(
+        '#distribution-rules-app',
+    );
+
+    if (distributionRules?.dataset.csrfToken) {
+        createApp(DistributionRules, {
+            csrfToken: distributionRules.dataset.csrfToken,
+        }).mount(distributionRules);
     }
 }
