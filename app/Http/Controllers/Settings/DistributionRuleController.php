@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\DescribeDistributionRuleRequest;
 use App\Http\Requests\Settings\SaveDistributionRuleRequest;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\User;
+use App\Services\Distribution\DistributionRuleDescriptionService;
 use App\Services\Distribution\DistributionRuleParser;
 use App\Support\AccessControl;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use InvalidArgumentException;
+use JsonException;
 
 class DistributionRuleController extends Controller
 {
@@ -63,6 +66,7 @@ class DistributionRuleController extends Controller
                     'id' => $rule->id,
                     'name' => $rule->name,
                     'department_id' => $rule->department_id,
+                    'ai_description' => $rule->ai_description,
                     'conditions' => [
                         'match' => $conditions['match'] ?? 'all',
                         'items' => $conditions['items'] ?? [],
@@ -92,6 +96,63 @@ class DistributionRuleController extends Controller
             ])->values(),
             'employees' => $employees,
             'can_manage_all' => $canManageAll,
+        ]);
+    }
+
+    /**
+     * Преобразует текст в черновик правила, не сохраняя его до подтверждения.
+     *
+     * @param  DescribeDistributionRuleRequest  $request  Проверенные описание и область правила.
+     */
+    public function describe(
+        DescribeDistributionRuleRequest $request,
+        DistributionRuleDescriptionService $descriptionService,
+    ): JsonResponse {
+        Gate::authorize('viewAny', DistributionRule::class);
+
+        $validated = $request->validated();
+        $user = $request->user();
+        $scopeDepartmentId = $validated['department_id'] ?? null;
+
+        Gate::forUser($user)->authorize('manageRuleScope', [
+            DistributionRule::class,
+            $scopeDepartmentId,
+        ]);
+
+        $canManageAll = AccessControl::hasPermission($user, 'settings.manage.all');
+        $departments = Department::query()
+            ->when(! $canManageAll, fn (Builder $query) => $query->where('rop_id', $user->id))
+            ->with('users:id,name')
+            ->orderBy('name')
+            ->get();
+
+        try {
+            $proposal = $descriptionService->describe($validated['description'], $departments);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'description' => $exception->getMessage(),
+            ]);
+        } catch (JsonException $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => 'Не удалось подготовить список отделов для AI.',
+            ], 500);
+        }
+
+        return response()->json([
+            'draft' => [
+                'id' => null,
+                'name' => $proposal['name'],
+                'department_id' => $scopeDepartmentId,
+                'conditions' => $proposal['conditions'],
+                'actions' => $proposal['actions'],
+                'is_active' => true,
+                'priority' => $proposal['priority'],
+                'ai_description' => $validated['description'],
+            ],
+            'explanation' => $proposal['explanation'],
+            'source' => $proposal['source'],
         ]);
     }
 

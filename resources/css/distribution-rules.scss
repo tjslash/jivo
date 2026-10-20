@@ -1,0 +1,132 @@
+.distribution-rules {
+    display: grid;
+    gap: 16px;
+}
+
+.distribution-rules-heading,
+.distribution-rule-header,
+.distribution-rule-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.distribution-rules-list,
+.distribution-rule-form {
+    display: grid;
+    gap: 14px;
+}
+
+.distribution-rule {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--border, #e3e7eb);
+    border-radius: 8px;
+}
+
+.distribution-rule-header > div,
+.distribution-rule-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.distribution-rule-priority,
+.distribution-rule-status {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #1d4ed8;
+    font-size: 12px;
+}
+
+.distribution-rule-status.inactive {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+.distribution-rule-summary {
+    color: #4b5563;
+    overflow-wrap: anywhere;
+}
+
+.distribution-rule-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.distribution-rule-field input,
+.distribution-rule-field select,
+.distribution-condition input,
+.distribution-condition select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border, #e3e7eb);
+    border-radius: 6px;
+    background: white;
+    color: inherit;
+    font: inherit;
+}
+
+.distribution-rule-conditions {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--border, #e3e7eb);
+    border-radius: 8px;
+}
+
+.distribution-rule-conditions legend {
+    padding: 0 6px;
+    font-weight: 600;
+}
+
+.distribution-condition {
+    display: grid;
+    grid-template-columns:
+        auto minmax(130px, 1fr) minmax(120px, 1fr) minmax(140px, 1.2fr)
+        auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.distribution-condition-join {
+    min-width: 28px;
+    color: #6b7280;
+    font-weight: 600;
+}
+
+.distribution-rule-active {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.distribution-rule-form > .muted {
+    margin: 0;
+}
+
+@media (max-width: 760px) {
+    .distribution-condition {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .distribution-condition-join {
+        grid-column: 1 / -1;
+    }
+
+    .distribution-condition button {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+
+    .distribution-rules-heading {
+        align-items: flex-start;
+    }
+}

@@ -29,6 +29,7 @@ class SaveDistributionRuleRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'ai_description' => ['nullable', 'string', 'max:2000'],
             'department_id' => [
                 'present',
                 'nullable',

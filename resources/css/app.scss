@@ -9,6 +9,7 @@
 // pages
 @use './login';
 @use './access';
+@use './distribution-rules';
 
 * {
     box-sizing: border-box;

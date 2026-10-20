@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import {
     data as distributionRulesDataRoute,
+    describe as describeDistributionRuleRoute,
     destroy as destroyDistributionRuleRoute,
     store as storeDistributionRuleRoute,
     update as updateDistributionRuleRoute,
@@ -30,6 +31,7 @@ interface DistributionRule {
     id: number;
     name: string;
     department_id: number | null;
+    ai_description: string | null;
     conditions: {
         match: 'all' | 'any';
         items: RuleCondition[];
@@ -57,6 +59,7 @@ interface RuleDraft {
     id: number | null;
     name: string;
     department_id: number | null;
+    ai_description: string | null;
     conditions: {
         match: 'all' | 'any';
         items: RuleCondition[];
@@ -80,6 +83,9 @@ const processing = ref(false);
 const editorOpen = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
+const aiDescription = ref('');
+const aiExplanation = ref('');
+const aiSource = ref<'ai' | 'fallback' | null>(null);
 const draft = ref<RuleDraft>(newDraft());
 
 const targetEmployees = computed(() =>
@@ -119,6 +125,7 @@ function newDraft(): RuleDraft {
         id: null,
         name: '',
         department_id: null,
+        ai_description: null,
         conditions: {
             match: 'all',
             items: [{ field: 'channel', operator: 'equals', value: '' }],
@@ -173,6 +180,9 @@ function createRule(): void {
     editorOpen.value = true;
     errorMessage.value = '';
     successMessage.value = '';
+    aiDescription.value = '';
+    aiExplanation.value = '';
+    aiSource.value = null;
 }
 
 function editRule(rule: DistributionRule): void {
@@ -184,9 +194,41 @@ function editRule(rule: DistributionRule): void {
         },
         actions: { ...rule.actions },
     };
+    aiDescription.value = rule.ai_description ?? '';
+    aiExplanation.value = '';
+    aiSource.value = rule.ai_description ? 'ai' : null;
     editorOpen.value = true;
     errorMessage.value = '';
     successMessage.value = '';
+}
+
+async function describeRule(): Promise<void> {
+    processing.value = true;
+    errorMessage.value = '';
+    successMessage.value = '';
+    aiExplanation.value = '';
+
+    try {
+        const result = await requestAccess<{
+            draft: RuleDraft;
+            explanation: string;
+            source: 'ai' | 'fallback';
+        }>(props.csrfToken, describeDistributionRuleRoute.url(), 'POST', {
+            description: aiDescription.value,
+            department_id: draft.value.department_id,
+        });
+
+        draft.value = result.draft;
+        aiExplanation.value = result.explanation;
+        aiSource.value = result.source;
+    } catch (error) {
+        errorMessage.value = errorText(
+            error,
+            'Не удалось преобразовать описание в правило.',
+        );
+    } finally {
+        processing.value = false;
+    }
 }
 
 function addCondition(): void {
@@ -252,6 +294,7 @@ async function saveRule(): Promise<void> {
         department_id: draft.value.department_id,
         conditions: draft.value.conditions,
         actions: draft.value.actions,
+        ai_description: draft.value.ai_description,
         is_active: draft.value.is_active,
         priority: draft.value.priority,
     };
@@ -420,6 +463,37 @@ onMounted(() => {
                 class="body distribution-rule-form"
                 @submit.prevent="saveRule"
             >
+                <div class="ai-box">
+                    <strong>AI-описание правил (естественный язык)</strong>
+                    <textarea
+                        v-model="aiDescription"
+                        style="margin: 10px 0"
+                        maxlength="2000"
+                        rows="4"
+                        placeholder="Например: если клиент из Москвы пишет о ремонте, направить в отдел ремонта, кроме случаев, когда сотрудник в отпуске"
+                    ></textarea>
+                    <div class="distribution-rule-actions">
+                        <button
+                            type="button"
+                            class="btn small primary"
+                            :disabled="processing || !aiDescription.trim()"
+                            @click="describeRule"
+                        >
+                            Проанализировать и создать черновик
+                        </button>
+                    </div>
+                    <p v-if="aiExplanation" class="muted" role="status">
+                        {{
+                            aiSource === 'fallback' ? 'Резервный разбор. ' : ''
+                        }}
+                        {{ aiExplanation }}
+                    </p>
+                    <p class="muted">
+                        Результат будет показан как черновик. Проверьте его и
+                        нажмите «Сохранить», чтобы подтвердить правило.
+                    </p>
+                </div>
+
                 <label class="distribution-rule-field">
                     Название правила
                     <input
@@ -656,138 +730,3 @@ onMounted(() => {
         </div>
     </div>
 </template>
-
-<style scoped>
-.distribution-rules {
-    display: grid;
-    gap: 16px;
-}
-
-.distribution-rules-heading,
-.distribution-rule-header,
-.distribution-rule-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.distribution-rules-list,
-.distribution-rule-form {
-    display: grid;
-    gap: 14px;
-}
-
-.distribution-rule {
-    display: grid;
-    gap: 10px;
-    padding: 14px;
-    border: 1px solid var(--border, #e3e7eb);
-    border-radius: 8px;
-}
-
-.distribution-rule-header > div,
-.distribution-rule-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.distribution-rule-priority,
-.distribution-rule-status {
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: #eef2ff;
-    color: #1d4ed8;
-    font-size: 12px;
-}
-
-.distribution-rule-status.inactive {
-    background: #f3f4f6;
-    color: #6b7280;
-}
-
-.distribution-rule-summary {
-    color: #4b5563;
-    overflow-wrap: anywhere;
-}
-
-.distribution-rule-field {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-}
-
-.distribution-rule-field input,
-.distribution-rule-field select,
-.distribution-condition input,
-.distribution-condition select {
-    width: 100%;
-    min-width: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--border, #e3e7eb);
-    border-radius: 6px;
-    background: white;
-    color: inherit;
-    font: inherit;
-}
-
-.distribution-rule-conditions {
-    display: grid;
-    gap: 12px;
-    min-width: 0;
-    padding: 14px;
-    border: 1px solid var(--border, #e3e7eb);
-    border-radius: 8px;
-}
-
-.distribution-rule-conditions legend {
-    padding: 0 6px;
-    font-weight: 600;
-}
-
-.distribution-condition {
-    display: grid;
-    grid-template-columns:
-        auto minmax(130px, 1fr) minmax(120px, 1fr) minmax(140px, 1.2fr)
-        auto;
-    align-items: center;
-    gap: 8px;
-}
-
-.distribution-condition-join {
-    min-width: 28px;
-    color: #6b7280;
-    font-weight: 600;
-}
-
-.distribution-rule-active {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.distribution-rule-form > .muted {
-    margin: 0;
-}
-
-@media (max-width: 760px) {
-    .distribution-condition {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .distribution-condition-join {
-        grid-column: 1 / -1;
-    }
-
-    .distribution-condition button {
-        grid-column: 1 / -1;
-        justify-self: start;
-    }
-
-    .distribution-rules-heading {
-        align-items: flex-start;
-    }
-}
-</style>
