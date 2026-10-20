@@ -4,6 +4,7 @@ use App\Http\Controllers\AccessControlController;
 use App\Http\Controllers\Auth\CrmAuthenticationController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Settings\DepartmentController;
 use App\Http\Controllers\Settings\DistributionRuleController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,14 @@ Route::prefix('settings/distribution-rules')->name('settings.distribution-rules.
     Route::post('', [DistributionRuleController::class, 'store'])->name('store');
     Route::patch('{distributionRule}', [DistributionRuleController::class, 'update'])->name('update');
     Route::delete('{distributionRule}', [DistributionRuleController::class, 'destroy'])->name('destroy');
+});
+
+Route::prefix('settings/departments')->name('settings.departments.')->middleware(['auth', 'can:viewAny,App\Models\Department'])->group(function (): void {
+    Route::get('', [DepartmentController::class, 'index'])->name('index');
+    Route::get('data', [DepartmentController::class, 'data'])->name('data');
+    Route::post('', [DepartmentController::class, 'store'])->name('store');
+    Route::patch('{department}', [DepartmentController::class, 'update'])->name('update');
+    Route::delete('{department}', [DepartmentController::class, 'destroy'])->name('destroy');
 });
 
 Route::get('auth/crm', [CrmAuthenticationController::class, 'start'])->name('auth.crm.start');

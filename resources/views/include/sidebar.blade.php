@@ -24,6 +24,11 @@
                 <span class="txt">Правила распределения</span>
             </a>
         @endcan
+        @can('viewAny', App\Models\Department::class)
+            <a href="{{ route('settings.departments.index') }}" class="{{ request()->routeIs('settings.departments.*') ? 'active' : '' }}">
+                <span class="txt">Отделы</span>
+            </a>
+        @endcan
         @can('manage-access')
             <a href="{{ route('access.roles.index') }}" class="{{ request()->routeIs('access.*') ? 'active' : '' }}">
                 <span class="txt">Роли и права</span>
