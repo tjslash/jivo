@@ -45,6 +45,7 @@ Route::prefix('chat')->name('chat.')->middleware(['auth', 'can:chats.view.own'])
 Route::prefix('settings/distribution-rules')->name('settings.distribution-rules.')->middleware(['auth', 'can:manage-settings'])->group(function (): void {
     Route::get('', [DistributionRuleController::class, 'index'])->name('index');
     Route::get('data', [DistributionRuleController::class, 'data'])->name('data');
+    Route::post('describe', [DistributionRuleController::class, 'describe'])->middleware('throttle:10,1')->name('describe');
     Route::post('', [DistributionRuleController::class, 'store'])->name('store');
     Route::patch('{distributionRule}', [DistributionRuleController::class, 'update'])->name('update');
     Route::delete('{distributionRule}', [DistributionRuleController::class, 'destroy'])->name('destroy');

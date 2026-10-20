@@ -34,9 +34,13 @@
 - **L5-Swagger** - документация API
 - **VueJS** - frontend
 
-## 📚 Техническое задание
+## 💡 Техническое задание
 
-https://itblag.github.io/jivo/technical-specifications.html
+- [ТЗ сервиса](/technical-specifications.md)
+
+## 📐 Прототип
+
+https://itblag.github.io/jivo/prototype.html
 
 ## 📚 Документация
 
@@ -44,14 +48,7 @@ https://itblag.github.io/jivo/technical-specifications.html
 - [Интеграция сервиса с Jivo](pages/jivo-integration.md) — события обмена, обработка сообщений и правила для вложений.
 - [Распределение обращений Jivo](pages/distribution-rules.md) — настройка визуальных правил, порядок назначения и ограничения движка.
 - [Качество кода и тестирование](pages/code-quality.md) — инструменты проверок, команды запуска и порядок выполнения тестов.
-
-## 📚 Прототип
-
-https://itblag.github.io/jivo/prototype.html
-
-## 📚 Документация Bot API Jivo
-
-https://itblag.github.io/jivo/BOT_API_4_14_1_добавление_accept_eula_v13_20261005_085502.pdf
+- [Bot API](https://itblag.github.io/jivo/BOT_API_4_14_1_добавление_accept_eula_v13_20261005_085502.pdf) - документация Bot API сервиса Jivo
 
 ## 🧪 Тестирование
 

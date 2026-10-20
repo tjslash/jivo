@@ -34,24 +34,21 @@
 - **L5-Swagger** - документация API
 - **VueJS** - frontend
 
-## 📚 Техническое задание
+## 💡 Техническое задание
 
-https://itblag.github.io/jivo/technical-specifications.html
+- [ТЗ сервиса](/technical-specifications.md)
 
-## 📚 Документация
-
-- [Авторизация через CRM itblag.ru](https://itblag.github.io/jivo/pages/oauth.html) — схема входа, контракт обмена токеном, настройки и диагностика.
-- [Интеграция сервиса с Jivo](https://itblag.github.io/jivo/pages/jivo-integration.html) — события обмена, обработка сообщений и правила для вложений.
-- [Распределение обращений Jivo](https://itblag.github.io/jivo/pages/distribution-rules.html) — настройка визуальных правил, порядок назначения и ограничения движка.
-- [Качество кода и тестирование](https://itblag.github.io/jivo/pages/code-quality.html) — инструменты проверок, команды запуска и порядок выполнения тестов.
-
-## 📚 Прототип
+## 📐 Прототип
 
 https://itblag.github.io/jivo/prototype.html
 
-## 📚 Документация Bot API Jivo
+## 📚 Документация
 
-https://itblag.github.io/jivo/BOT_API_4_14_1_добавление_accept_eula_v13_20261005_085502.pdf
+- [Авторизация через CRM itblag.ru](pages/oauth.md) — схема входа, контракт обмена токеном, настройки и диагностика.
+- [Интеграция сервиса с Jivo](pages/jivo-integration.md) — события обмена, обработка сообщений и правила для вложений.
+- [Распределение обращений Jivo](pages/distribution-rules.md) — настройка визуальных правил, порядок назначения и ограничения движка.
+- [Качество кода и тестирование](pages/code-quality.md) — инструменты проверок, команды запуска и порядок выполнения тестов.
+- [Bot API](https://itblag.github.io/jivo/BOT_API_4_14_1_добавление_accept_eula_v13_20261005_085502.pdf) - документация Bot API сервиса Jivo
 
 ## 🧪 Тестирование
 

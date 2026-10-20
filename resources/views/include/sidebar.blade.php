@@ -45,6 +45,8 @@
     </nav>
     <div class="user">
         <b>{{ auth()->user()->name }}</b>
-        {{ auth()->user()->position }} • Отдел «Ремонт»
+        <div style="margin-top: 5px;">
+            <a href="https://itblag.github.io/jivo/" target="_blank" class="muted">Документация</a>
+        </div>
     </div>
 </aside>
