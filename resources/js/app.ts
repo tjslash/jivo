@@ -9,6 +9,7 @@ import AccessRoleCreate from './components/access/AccessRoleCreate.vue';
 import AccessRoleEdit from './components/access/AccessRoleEdit.vue';
 import AccessPermissions from './components/access/AccessPermissions.vue';
 import AccessUsers from './components/access/AccessUsers.vue';
+import Departments from './components/settings/Departments.vue';
 import DistributionRules from './components/settings/DistributionRules.vue';
 
 if (typeof document !== 'undefined') {
@@ -112,5 +113,13 @@ if (typeof document !== 'undefined') {
         createApp(DistributionRules, {
             csrfToken: distributionRules.dataset.csrfToken,
         }).mount(distributionRules);
+    }
+
+    const departments = document.querySelector<HTMLElement>('#departments-app');
+
+    if (departments?.dataset.csrfToken) {
+        createApp(Departments, {
+            csrfToken: departments.dataset.csrfToken,
+        }).mount(departments);
     }
 }
