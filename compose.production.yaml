@@ -88,6 +88,8 @@ services:
         depends_on:
             app:
                 condition: service_healthy
+            redis:
+                condition: service_healthy
         init: true
 
     mysql:
