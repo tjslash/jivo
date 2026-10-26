@@ -12,6 +12,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('chats/{chat}/messages', [ChatController::class, 'messages'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.messages');
+        Route::post('chats/{chat}/accept', [ChatController::class, 'accept'])
+            ->middleware('can:accept,chat')
+            ->name('api.v1.chats.accept');
         Route::post('chats/{chat}/close', [ChatController::class, 'close'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.close');

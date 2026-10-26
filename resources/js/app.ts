@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import ChatMessages from './components/ChatMessages.vue';
 import ChatSidebar from './components/ChatSidebar.vue';
 import ChatComposer from './components/ChatComposer.vue';
+import ChatAcceptButton from './components/ChatAcceptButton.vue';
 import ChatCloseButton from './components/ChatCloseButton.vue';
 import ChatRatingRequestButton from './components/ChatRatingRequestButton.vue';
 import AccessRoles from './components/access/AccessRoles.vue';
@@ -35,6 +36,12 @@ if (typeof document !== 'undefined') {
         createApp(ChatCloseButton, {
             closeUrlTemplate: chatClose.dataset.closeUrl,
         }).mount(chatClose);
+    }
+
+    const chatAccept = document.querySelector<HTMLElement>('#chat-accept-app');
+
+    if (chatAccept) {
+        createApp(ChatAcceptButton).mount(chatAccept);
     }
 
     const ratingRequest = document.querySelector<HTMLElement>(

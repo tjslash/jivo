@@ -17,13 +17,19 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name
  * @property string $slug
  * @property int $rop_id
+ * @property int $acceptance_timeout_seconds
+ * @property int $manager_search_retries
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['name', 'slug', 'rop_id'])]
+#[Fillable(['name', 'slug', 'rop_id', 'acceptance_timeout_seconds', 'manager_search_retries'])]
 class Department extends Model
 {
+    public const int DEFAULT_ACCEPTANCE_TIMEOUT_SECONDS = 30;
+
+    public const int DEFAULT_MANAGER_SEARCH_RETRIES = 2;
+
     /** @use HasFactory<DepartmentFactory> */
     use HasFactory;
 
@@ -78,6 +84,8 @@ class Department extends Model
     {
         return [
             'rop_id' => 'integer',
+            'acceptance_timeout_seconds' => 'integer',
+            'manager_search_retries' => 'integer',
         ];
     }
 }

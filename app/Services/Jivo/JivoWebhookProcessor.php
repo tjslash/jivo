@@ -16,6 +16,7 @@ use App\Models\JivoClient;
 use App\Models\JivoMessage;
 use App\Services\Distribution\DistributionRuleEngine;
 use Carbon\Carbon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -309,15 +310,21 @@ class JivoWebhookProcessor
             'channel_id' => $channel['id'] ?? null,
             'channel_type' => $channel['type'] ?? null,
             'url' => $sender['url'] ?? null,
-            'status' => 'accepted',
+            'status' => 'active',
             'accepted_at' => Carbon::now(),
-            'meta' => $this->encodeMeta([]),
+            'meta' => [],
         ];
 
-        return JivoChat::query()->updateOrCreate(
-            ['jivo_chat_id' => $chatData['jivo_chat_id']],
-            $chatData,
-        );
+        $chat = JivoChat::query()->firstOrNew([
+            'jivo_chat_id' => $chatData['jivo_chat_id'],
+        ]);
+
+        $chat->fill($chat->exists
+            ? Arr::except($chatData, ['status', 'accepted_at', 'meta'])
+            : $chatData);
+        $chat->save();
+
+        return $chat;
     }
 
     /**

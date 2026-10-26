@@ -34,11 +34,18 @@ it('lets an administrator create, update, and delete a department', function ():
         'slug' => '',
         'rop_id' => $rop->id,
         'user_ids' => [$employee->id],
+        'acceptance_timeout_seconds' => 75,
+        'manager_search_retries' => 3,
     ])->assertCreated()->assertJsonPath('department.slug', 'otdel-prodaz');
+    $this->assertSame(75, $this->getJson(route('settings.departments.data'))
+        ->assertOk()
+        ->json('departments.0.acceptance_timeout_seconds'));
 
     $department = Department::query()->firstOrFail();
 
     expect($department->rop_id)->toBe($rop->id)
+        ->and($department->acceptance_timeout_seconds)->toBe(75)
+        ->and($department->manager_search_retries)->toBe(3)
         ->and($department->users->modelKeys())->toBe([$employee->id]);
 
     $this->patchJson(route('settings.departments.update', $department), [
@@ -46,15 +53,39 @@ it('lets an administrator create, update, and delete a department', function ():
         'slug' => 'sales',
         'rop_id' => null,
         'user_ids' => [],
+        'acceptance_timeout_seconds' => 90,
+        'manager_search_retries' => 0,
     ])->assertOk();
 
     expect($department->fresh()->name)->toBe('Продажи')
         ->and($department->fresh()->rop_id)->toBeNull()
+        ->and($department->fresh()->acceptance_timeout_seconds)->toBe(90)
+        ->and($department->fresh()->manager_search_retries)->toBe(0)
         ->and($department->users()->count())->toBe(0);
 
     $this->deleteJson(route('settings.departments.destroy', $department))->assertOk();
 
     $this->assertSoftDeleted($department);
+});
+
+it('rejects invalid escalation settings for a department', function (): void {
+    $administrator = userWithRole(AccessControl::ADMINISTRATOR);
+    $department = Department::factory()->create();
+
+    $this->actingAs($administrator)
+        ->patchJson(route('settings.departments.update', $department), [
+            'name' => $department->name,
+            'slug' => $department->slug,
+            'acceptance_timeout_seconds' => 0,
+            'manager_search_retries' => 21,
+        ])
+        ->assertJsonValidationErrors([
+            'acceptance_timeout_seconds',
+            'manager_search_retries',
+        ]);
+
+    expect($department->fresh()->acceptance_timeout_seconds)->toBe(30)
+        ->and($department->fresh()->manager_search_retries)->toBe(2);
 });
 
 it('rejects a duplicate slug and a missing name', function (): void {

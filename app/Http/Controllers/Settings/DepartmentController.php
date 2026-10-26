@@ -69,6 +69,10 @@ class DepartmentController extends Controller
             'name' => $validated['name'],
             'slug' => $validated['slug'],
             'rop_id' => $validated['rop_id'] ?? null,
+            'acceptance_timeout_seconds' => $validated['acceptance_timeout_seconds']
+                ?? Department::DEFAULT_ACCEPTANCE_TIMEOUT_SECONDS,
+            'manager_search_retries' => $validated['manager_search_retries']
+                ?? Department::DEFAULT_MANAGER_SEARCH_RETRIES,
         ]);
         $department->users()->sync($validated['user_ids'] ?? []);
 
@@ -82,6 +86,12 @@ class DepartmentController extends Controller
     {
         $validated = $request->validated();
         $attributes = ['name' => $validated['name'], 'slug' => $validated['slug']];
+
+        foreach (['acceptance_timeout_seconds', 'manager_search_retries'] as $setting) {
+            if (array_key_exists($setting, $validated)) {
+                $attributes[$setting] = $validated[$setting];
+            }
+        }
 
         if (AccessControl::hasPermission($request->user(), 'departments.manage.all')) {
             $attributes['rop_id'] = $validated['rop_id'] ?? null;
@@ -126,7 +136,14 @@ class DepartmentController extends Controller
     /**
      * Формирует краткое представление отдела.
      *
-     * @return array{id: int, name: string, slug: string, rop_id: int|null}
+     * @return array{
+     *      id: int,
+     *      name: string,
+     *      slug: string,
+     *      rop_id: int|null,
+     *      acceptance_timeout_seconds: int,
+     *      manager_search_retries: int
+     * }
      */
     private function present(Department $department): array
     {
@@ -135,6 +152,8 @@ class DepartmentController extends Controller
             'name' => $department->name,
             'slug' => $department->slug,
             'rop_id' => $department->rop_id,
+            'acceptance_timeout_seconds' => $department->acceptance_timeout_seconds,
+            'manager_search_retries' => $department->manager_search_retries,
         ];
     }
 }

@@ -47,6 +47,8 @@ it('applies chat visibility policies to each role', function (): void {
     $policy = new ChatPolicy;
 
     expect($policy->view($manager, $ownChat))->toBeTrue()
+        ->and($policy->accept($manager, $ownChat))->toBeTrue()
+        ->and($policy->accept($otherManager, $ownChat)->denied())->toBeTrue()
         ->and($policy->view($manager, $colleagueChat)->denied())->toBeTrue()
         ->and($policy->view($salesManager, $colleagueChat))->toBeTrue()
         ->and($policy->view($administrator, $unassignedChat))->toBeTrue()

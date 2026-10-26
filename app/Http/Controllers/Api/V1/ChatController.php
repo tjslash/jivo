@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Events\JivoChatListUpdated;
 use App\Http\Requests\Jivo\CloseJivoChatRequest;
 use App\Http\Requests\Jivo\RequestJivoChatRatingRequest;
 use App\Models\JivoChat;
@@ -11,6 +12,7 @@ use App\Services\Jivo\JivoChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Предоставляет список чатов для интерфейса оператора.
@@ -52,6 +54,46 @@ class ChatController extends Controller
         return response()->json([
             'data' => $this->chatService->getChatMessages($chat),
         ]);
+    }
+
+    /**
+     * Принимает чат назначенным менеджером и останавливает эскалацию.
+     *
+     * @param  Request  $request  HTTP-запрос менеджера.
+     * @param  JivoChat  $chat  Принимаемый чат.
+     */
+    public function accept(Request $request, JivoChat $chat): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        $accepted = DB::transaction(function () use ($chat, $user): bool {
+            $lockedChat = JivoChat::query()
+                ->lockForUpdate()
+                ->findOrFail($chat->id);
+
+            if ($lockedChat->status !== 'active' || $lockedChat->assigned_user_id !== $user->id) {
+                return false;
+            }
+
+            $lockedChat->update([
+                'status' => 'accepted',
+                'accepted_at' => now(),
+            ]);
+
+            return true;
+        });
+
+        if (! $accepted) {
+            return response()->json([
+                'message' => 'Чат уже принят или назначен другому менеджеру.',
+            ], 409);
+        }
+
+        broadcast(new JivoChatListUpdated($chat->id));
+
+        return response()->json(['result' => 'ok']);
     }
 
     /**

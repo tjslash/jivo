@@ -3,6 +3,7 @@
 namespace App\Services\Distribution;
 
 use App\Enums\UserStatus;
+use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -10,6 +11,7 @@ use App\Models\JivoChatRating;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class DistributionRuleEngine
@@ -128,16 +130,78 @@ class DistributionRuleEngine
             });
 
             $assignee = $matchingCandidates[0];
+            $department = Department::query()->findOrFail($targetDepartmentId);
+            $assignmentToken = Str::uuid()->toString();
+            $meta = $chat->meta ?? [];
+            $meta['escalation_retries'] = 0;
+            $meta['assignment_user_ids'] = [$assignee->id];
+            $meta['assignment_token'] = $assignmentToken;
 
             $chat->update([
                 'department_id' => (int) $targetDepartmentId,
                 'assigned_user_id' => $assignee->id,
+                'meta' => $meta,
             ]);
+
+            EscalateUnacceptedJivoChat::dispatch(
+                $chat->id,
+                $assignee->id,
+                $assignmentToken,
+            )
+                ->delay(now()->addSeconds($department->acceptance_timeout_seconds))
+                ->afterCommit();
 
             return $assignee;
         }
 
         return null;
+    }
+
+    /**
+     * Находит следующего доступного менеджера отдела с учётом нагрузки и рейтинга.
+     *
+     * @param  JivoChat  $chat  Чат, для которого выбирается менеджер.
+     * @param  list<int>  $excludedUserIds  Идентификаторы уже пробовавших менеджеров.
+     * @return User|null Следующий доступный менеджер либо null, если кандидатов нет.
+     */
+    public function findNextAvailableManager(JivoChat $chat, array $excludedUserIds): ?User
+    {
+        if ($chat->department_id === null) {
+            return null;
+        }
+
+        $candidates = User::query()
+            ->whereHas('departments', fn (Builder $query) => $query->whereKey($chat->department_id))
+            ->where('status', UserStatus::Available)
+            ->whereNotIn('id', $excludedUserIds)
+            ->withCount([
+                'assignedChats as active_chats_count' => fn (Builder $query) => $query
+                    ->whereIn('status', ['active', 'accepted']),
+            ])
+            ->orderBy('id')
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        $ratingAverages = $this->averageRatingsFor(array_values(array_map('intval', $candidates->modelKeys())));
+        $matchingCandidates = $candidates->all();
+
+        usort($matchingCandidates, function (User $first, User $second) use ($ratingAverages): int {
+            $loadOrder = (int) $first->getAttribute('active_chats_count')
+                <=> (int) $second->getAttribute('active_chats_count');
+
+            if ($loadOrder !== 0) {
+                return $loadOrder;
+            }
+
+            $ratingOrder = ($ratingAverages[$second->id] ?? 0) <=> ($ratingAverages[$first->id] ?? 0);
+
+            return $ratingOrder !== 0 ? $ratingOrder : $first->id <=> $second->id;
+        });
+
+        return $matchingCandidates[0] ?? null;
     }
 
     /**

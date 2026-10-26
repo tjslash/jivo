@@ -4,6 +4,7 @@ use App\Enums\JivoRating;
 use App\Enums\UserStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
+use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -11,9 +12,11 @@ use App\Models\JivoChatRating;
 use App\Models\User;
 use App\Services\Jivo\JivoChatProcessor;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 
 it('applies the first matching rule by priority and evaluates chat and employee data', function (): void {
     Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
+    Queue::fake([EscalateUnacceptedJivoChat::class]);
 
     $priorityDepartment = Department::factory()->create();
     $fallbackDepartment = Department::factory()->create();
@@ -110,6 +113,7 @@ it('applies the first matching rule by priority and evaluates chat and employee 
 
 it('skips an unavailable employee and continues to the next matching rule', function (): void {
     Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
+    Queue::fake([EscalateUnacceptedJivoChat::class]);
 
     $unavailableDepartment = Department::factory()->create();
     $availableDepartment = Department::factory()->create();

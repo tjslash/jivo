@@ -6,6 +6,7 @@ use App\Events\JivoAgentInfo;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
+use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -17,6 +18,7 @@ use App\Services\Jivo\JivoWebhookProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -98,6 +100,35 @@ it('does not duplicate a chat when a Jivo message webhook is delivered repeatedl
         ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
 });
 
+it('preserves an accepted chat assignment when another client message arrives', function (): void {
+    $manager = User::factory()->create();
+    $department = Department::factory()->create();
+    $chat = JivoChat::factory()->create([
+        'assigned_user_id' => $manager->id,
+        'department_id' => $department->id,
+        'status' => 'accepted',
+        'meta' => ['assignment_token' => 'assignment-1'],
+    ]);
+    Event::fake([JivoAgentInfo::class, JivoChatListUpdated::class, JivoMessageCreated::class]);
+
+    app(JivoWebhookProcessor::class)->handle([
+        'event' => 'CLIENT_MESSAGE',
+        'chat_id' => $chat->jivo_chat_id,
+        'sender' => [
+            'id' => $chat->jivo_client_id,
+            'name' => 'Клиент',
+        ],
+        'message' => [
+            'type' => 'TEXT',
+            'text' => 'Продолжение диалога',
+        ],
+    ]);
+
+    expect($chat->fresh()->status)->toBe('accepted')
+        ->and($chat->fresh()->assigned_user_id)->toBe($manager->id)
+        ->and($chat->fresh()->meta['assignment_token'])->toBe('assignment-1');
+});
+
 it('stores one message when Jivo delivers one message webhook', function (): void {
     config(['queue.default' => 'sync']);
     Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
@@ -154,6 +185,7 @@ it('stores one message when Jivo delivers one message webhook', function (): voi
 
 it('applies distribution rules to a new webhook chat using its chat and geography data', function (): void {
     config(['queue.default' => 'sync']);
+    Queue::fake([EscalateUnacceptedJivoChat::class]);
 
     $department = Department::factory()->create();
     $employee = User::factory()->create([
