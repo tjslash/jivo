@@ -53,6 +53,8 @@ class SaveDepartmentRequest extends FormRequest
             'rop_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'user_ids' => ['nullable', 'array'],
             'user_ids.*' => ['integer', 'distinct', Rule::exists('users', 'id')],
+            'acceptance_timeout_seconds' => ['sometimes', 'required', 'integer', 'between:1,3600'],
+            'manager_search_retries' => ['sometimes', 'required', 'integer', 'between:0,20'],
         ];
     }
 }

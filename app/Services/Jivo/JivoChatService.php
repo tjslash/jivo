@@ -28,6 +28,7 @@ class JivoChatService
      *      id: int,
      *      jivo_chat_id: int,
      *      assigned_user_id: int|null,
+     *      can_accept: bool,
      *      department_id: int|null,
      *      status: string,
      *      url: string,
@@ -78,13 +79,14 @@ class JivoChatService
             ->latest('id')
             ->limit(100)
             ->get()
-            ->map(function (JivoChat $chat): array {
+            ->map(function (JivoChat $chat) use ($user): array {
                 $latestRating = $chat->ratings->first();
 
                 /** @var array{
                  *      id: int,
                  *      jivo_chat_id: int,
                  *      assigned_user_id: int|null,
+                 *      can_accept: bool,
                  *      department_id: int|null,
                  *      status: string,
                  *      url: string,
@@ -102,6 +104,8 @@ class JivoChatService
                     'id' => $chat->id,
                     'jivo_chat_id' => $chat->jivo_chat_id,
                     'assigned_user_id' => $chat->assigned_user_id,
+                    'can_accept' => $chat->status === 'active'
+                        && $chat->assigned_user_id === $user->id,
                     'department_id' => $chat->department_id,
                     'status' => $chat->status,
                     'url' => $chat->url,

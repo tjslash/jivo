@@ -50,6 +50,19 @@ class ChatPolicy
     }
 
     /**
+     * Проверяет, может ли пользователь принять назначенный ему чат.
+     *
+     * @param  User  $user  Пользователь, который принимает чат.
+     * @param  JivoChat  $chat  Чат, назначенный пользователю.
+     */
+    public function accept(User $user, JivoChat $chat): bool|Response
+    {
+        return $chat->assigned_user_id === $user->id
+            ? true
+            : Response::denyAsNotFound();
+    }
+
+    /**
      * Ограничивает запрос чатами, доступными пользователю.
      *
      * @param  User  $user  Пользователь, для которого ограничивается доступ.

@@ -5,6 +5,8 @@ interface Chat {
     id: number;
     jivo_chat_id: number;
     status: string;
+    assigned_user_id: number | null;
+    can_accept: boolean;
     rating_pending?: boolean;
     rating: {
         value: 'bad' | 'badnormal' | 'normal' | 'goodnormal' | 'good';
@@ -109,6 +111,16 @@ function handleChatClosed(event: Event): void {
     );
 }
 
+function handleChatAccepted(event: Event): void {
+    const { chatId } = (event as CustomEvent<{ chatId: number }>).detail;
+
+    chats.value = chats.value.map((chat) =>
+        chat.id === chatId
+            ? { ...chat, status: 'accepted', can_accept: false }
+            : chat,
+    );
+}
+
 async function loadChats(): Promise<void> {
     const requestId = ++chatListRequest;
 
@@ -173,15 +185,17 @@ onMounted(() => {
         echoClient = echo;
         echoClient.channel(chatListChannel).listen('.chat.updated', () => {
             void loadChats();
-            window.addEventListener('chat-closed', handleChatClosed);
         });
     });
+    window.addEventListener('chat-closed', handleChatClosed);
+    window.addEventListener('chat-accepted', handleChatAccepted);
     void loadChats();
 });
 
 onUnmounted(() => {
     componentIsMounted = false;
     window.removeEventListener('chat-closed', handleChatClosed);
+    window.removeEventListener('chat-accepted', handleChatAccepted);
 
     if (echoClient) {
         echoClient.leave(chatListChannel);

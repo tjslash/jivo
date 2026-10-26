@@ -15,6 +15,8 @@ interface Department {
     user_ids: number[];
     rules_count: number;
     chats_count: number;
+    acceptance_timeout_seconds: number;
+    manager_search_retries: number;
     can_update: boolean;
     can_delete: boolean;
 }
@@ -29,6 +31,8 @@ interface Draft {
     name: string;
     rop_id: number | null;
     user_ids: number[];
+    acceptance_timeout_seconds: number;
+    manager_search_retries: number;
 }
 
 const props = defineProps<{ csrfToken: string }>();
@@ -74,7 +78,14 @@ async function load(): Promise<void> {
  */
 function startCreate(): void {
     successMessage.value = '';
-    draft.value = { id: null, name: '', rop_id: null, user_ids: [] };
+    draft.value = {
+        id: null,
+        name: '',
+        rop_id: null,
+        user_ids: [],
+        acceptance_timeout_seconds: 30,
+        manager_search_retries: 2,
+    };
 }
 
 /**
@@ -88,6 +99,8 @@ function startEdit(department: Department): void {
         name: department.name,
         rop_id: department.rop_id,
         user_ids: [...department.user_ids],
+        acceptance_timeout_seconds: department.acceptance_timeout_seconds,
+        manager_search_retries: department.manager_search_retries,
     };
 }
 
@@ -107,6 +120,8 @@ async function save(): Promise<void> {
         name: draft.value.name,
         rop_id: draft.value.rop_id,
         user_ids: draft.value.user_ids,
+        acceptance_timeout_seconds: draft.value.acceptance_timeout_seconds,
+        manager_search_retries: draft.value.manager_search_retries,
     };
 
     try {
@@ -278,6 +293,28 @@ onMounted(load);
                                 {{ user.name }}
                             </option>
                         </select>
+                    </label>
+                    <label class="access-filter">
+                        <span>Таймаут принятия чата, секунд</span>
+                        <input
+                            v-model.number="draft.acceptance_timeout_seconds"
+                            type="number"
+                            min="1"
+                            max="3600"
+                            step="1"
+                            required
+                        />
+                    </label>
+                    <label class="access-filter">
+                        <span>Повторы поиска менеджера</span>
+                        <input
+                            v-model.number="draft.manager_search_retries"
+                            type="number"
+                            min="0"
+                            max="20"
+                            step="1"
+                            required
+                        />
                     </label>
                     <fieldset class="access-permission-options">
                         <legend>Сотрудники отдела</legend>

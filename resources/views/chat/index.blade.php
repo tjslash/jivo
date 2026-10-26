@@ -49,9 +49,7 @@
                         </div>
                     </div>
                     <div class="chat-actions">
-                        <button class="btn small primary" type="button" disabled>
-                            Принять чат
-                        </button>
+                        <div id="chat-accept-app"></div>
                         <button class="btn small" type="button" disabled>
                             Передать
                         </button>
