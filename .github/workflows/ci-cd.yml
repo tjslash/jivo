@@ -74,6 +74,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Set lowercase image name
+        run: echo "IMAGE_NAME=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -90,7 +93,7 @@ jobs:
           context: .
           file: Dockerfile
           push: true
-          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}-${{ inputs.environment }}
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}-${{ inputs.environment }}
           build-args: |
             VITE_APP_NAME=${{ vars.APP_NAME }}
             VITE_REVERB_APP_KEY=${{ vars.REVERB_APP_KEY }}
@@ -114,6 +117,7 @@ jobs:
       - name: Deploy image to server
         uses: appleboy/ssh-action@v1
         env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
           IMAGE_TAG: ${{ github.sha }}-${{ inputs.environment }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
         with:
@@ -121,7 +125,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          envs: IMAGE_TAG,DEPLOY_PATH
+          envs: IMAGE_NAME,IMAGE_TAG,DEPLOY_PATH
           script: |
             set -eu
 
@@ -134,12 +138,13 @@ jobs:
 
             PREVIOUS_IMAGE_TAG="$(sed -n 's/^IMAGE_TAG=//p' .deploy.env | head -n 1)"
 
-            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml pull
-            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --wait --wait-timeout 120 mysql redis
-            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml run --rm --no-deps app php artisan migrate --force
-            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
+            export IMAGE_NAME IMAGE_TAG
+            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml pull
+            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --wait --wait-timeout 120 mysql redis
+            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml run --rm --no-deps app php artisan migrate --force
+            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
 
-            printf 'IMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$IMAGE_TAG" "$PREVIOUS_IMAGE_TAG" > .deploy.env.tmp
+            printf 'IMAGE_NAME=%s\nIMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$IMAGE_NAME" "$IMAGE_TAG" "$PREVIOUS_IMAGE_TAG" > .deploy.env.tmp
             mv .deploy.env.tmp .deploy.env
 
             docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml ps
