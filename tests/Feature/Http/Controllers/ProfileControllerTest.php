@@ -1,12 +1,14 @@
 <?php
 
 use App\Enums\NotificationChannel;
+use App\Jobs\PersistAuditLog;
 use App\Models\Department;
 use App\Models\NotificationSetting;
 use App\Models\User;
 use App\Support\AccessControl;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
@@ -63,7 +65,9 @@ it('возвращает данные профиля вместе с отдел�
 });
 
 it('сохраняет данные профиля, каналы оповещений и статус доступности', function (): void {
-    $manager = User::factory()->create();
+    Queue::fake([PersistAuditLog::class]);
+
+    $manager = User::factory()->create(['status' => 'available']);
     $manager->assignRole(AccessControl::MANAGER);
 
     $this->actingAs($manager)
@@ -98,6 +102,18 @@ it('сохраняет данные профиля, каналы оповеще�
                 ->where('channel', NotificationChannel::Telegram)
                 ->value('address'),
         )->toBe('111222333');
+
+    Queue::assertPushed(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'user.profile_updated'
+            && $job->userId === $manager->id,
+    );
+    Queue::assertPushed(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'user.status_changed'
+            && $job->payload['old'] === 'available'
+            && $job->payload['new'] === 'pause',
+    );
 });
 
 it('загружает аватар и возвращает его URL при сохранении', function (): void {

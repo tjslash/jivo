@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccessControlController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\CrmAuthenticationController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
@@ -57,6 +58,10 @@ Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:mana
 Route::prefix('chat')->name('chat.')->middleware(['auth', 'can:chats.view.own'])->group(function (): void {
     Route::get('', [ChatController::class, 'index'])->name('index');
 });
+
+Route::get('audit-logs', [AuditLogController::class, 'index'])
+    ->middleware(['auth', 'can:view-audit-logs'])
+    ->name('audit-logs.index');
 
 Route::prefix('settings/distribution-rules')->name('settings.distribution-rules.')->middleware(['auth', 'can:manage-settings'])->group(function (): void {
     Route::get('', [DistributionRuleController::class, 'index'])->name('index');

@@ -6,6 +6,7 @@ use App\Events\JivoChatListUpdated;
 use App\Events\JivoChatMessageReceived;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoMessageSendRequested;
+use App\Jobs\PersistAuditLog;
 use App\Listeners\ProcessJivoChatMessage;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -18,6 +19,7 @@ use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -27,6 +29,7 @@ uses(RefreshDatabase::class);
 
 it('returns ok and dispatches an event for a valid Jivo chat message', function (): void {
     Event::fake();
+    Bus::fake([PersistAuditLog::class]);
 
     $payload = [
         'sender' => [
@@ -50,6 +53,14 @@ it('returns ok and dispatches an event for a valid Jivo chat message', function 
         JivoChatMessageReceived::class,
         fn (JivoChatMessageReceived $event): bool => $event->payload === $payload
             && $event->publicId === 'public-channel',
+    );
+
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'jivo.chat_api_message_received'
+            && $job->payload['jivo_client_id'] === 'client-42'
+            && in_array('message', $job->payload['payload_keys'], true)
+            && ! array_key_exists('message', $job->payload),
     );
 });
 

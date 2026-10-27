@@ -6,6 +6,7 @@ use App\Http\Requests\Access\AssignUserRoleRequest;
 use App\Http\Requests\Access\StorePermissionRequest;
 use App\Http\Requests\Access\StoreRoleRequest;
 use App\Http\Requests\Access\UpdateRoleRequest;
+use App\Logging\AuditLogger;
 use App\Models\User;
 use App\Support\AccessControl;
 use Illuminate\Http\JsonResponse;
@@ -141,7 +142,7 @@ class AccessControlController extends Controller
      *
      * @param  StoreRoleRequest  $request  Проверенные данные создаваемой роли.
      */
-    public function storeRole(StoreRoleRequest $request): JsonResponse
+    public function storeRole(StoreRoleRequest $request, AuditLogger $auditLogger): JsonResponse
     {
         $validated = $request->validated();
 
@@ -154,6 +155,10 @@ class AccessControlController extends Controller
 
             return $role->load('permissions:id,name');
         });
+        $auditLogger->record('access.role_created', $role, [
+            'name' => $role->name,
+            'permission_ids' => $validated['permissions'],
+        ]);
 
         return response()->json([
             'id' => $role->id,
@@ -167,11 +172,15 @@ class AccessControlController extends Controller
      * @param  UpdateRoleRequest  $request  Проверенные данные роли.
      * @param  Role  $role  Роль, которую необходимо обновить.
      */
-    public function updateRole(UpdateRoleRequest $request, Role $role): JsonResponse
-    {
+    public function updateRole(
+        UpdateRoleRequest $request,
+        Role $role,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         abort_unless($role->guard_name === 'web', 404);
 
         $validated = $request->validated();
+        $previousName = $role->name;
 
         if ($role->name === AccessControl::ADMINISTRATOR) {
             $allPermissionIds = Permission::query()
@@ -192,6 +201,11 @@ class AccessControlController extends Controller
             $role->update(['name' => $validated['name']]);
             $role->syncPermissions($validated['permissions']);
         });
+        $auditLogger->record('access.role_updated', $role, [
+            'old_name' => $previousName,
+            'new_name' => $role->name,
+            'permission_ids' => $validated['permissions'],
+        ]);
 
         return response()->json(['message' => 'Роль обновлена.']);
     }
@@ -201,12 +215,13 @@ class AccessControlController extends Controller
      *
      * @param  Role  $role  Роль, которую требуется удалить.
      */
-    public function destroyRole(Role $role): JsonResponse
+    public function destroyRole(Role $role, AuditLogger $auditLogger): JsonResponse
     {
         abort_unless($role->guard_name === 'web', 404);
         abort_if($role->name === AccessControl::ADMINISTRATOR, 422, 'Роль администратора нельзя удалить.');
         abort_if(User::role($role)->exists(), 422, 'Сначала снимите эту роль со всех пользователей.');
 
+        $auditLogger->record('access.role_deleted', $role, ['name' => $role->name]);
         $role->delete();
 
         return response()->json(['message' => 'Роль удалена.']);
@@ -217,8 +232,10 @@ class AccessControlController extends Controller
      *
      * @param  StorePermissionRequest  $request  Проверенные данные создаваемого разрешения.
      */
-    public function storePermission(StorePermissionRequest $request): JsonResponse
-    {
+    public function storePermission(
+        StorePermissionRequest $request,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         $validated = $request->validated();
 
         $permission = Permission::query()->create([
@@ -226,6 +243,9 @@ class AccessControlController extends Controller
             'guard_name' => 'web',
         ]);
         Role::findByName(AccessControl::ADMINISTRATOR, 'web')->givePermissionTo($permission);
+        $auditLogger->record('access.permission_created', $permission, [
+            'name' => $permission->name,
+        ]);
 
         return response()->json([
             'id' => $permission->id,
@@ -238,8 +258,10 @@ class AccessControlController extends Controller
      *
      * @param  Permission  $permission  Разрешение, которое требуется удалить.
      */
-    public function destroyPermission(Permission $permission): JsonResponse
-    {
+    public function destroyPermission(
+        Permission $permission,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         abort_unless($permission->guard_name === 'web', 404);
         abort_if(
             array_key_exists($permission->name, AccessControl::PERMISSIONS),
@@ -247,6 +269,9 @@ class AccessControlController extends Controller
             'Системные разрешения нельзя удалить.',
         );
 
+        $auditLogger->record('access.permission_deleted', $permission, [
+            'name' => $permission->name,
+        ]);
         $permission->delete();
 
         return response()->json(['message' => 'Разрешение удалено.']);
@@ -258,10 +283,14 @@ class AccessControlController extends Controller
      * @param  AssignUserRoleRequest  $request  Проверенный идентификатор назначаемой роли.
      * @param  User  $user  Сотрудник, которому назначается роль.
      */
-    public function assignUserRole(AssignUserRoleRequest $request, User $user): JsonResponse
-    {
+    public function assignUserRole(
+        AssignUserRoleRequest $request,
+        User $user,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         $validated = $request->validated();
         $role = Role::query()->whereKey($validated['role_id'])->firstOrFail();
+        $previousRoles = $user->getRoleNames()->values()->all();
 
         if ($user->hasRole(AccessControl::ADMINISTRATOR)
             && $role->name !== AccessControl::ADMINISTRATOR
@@ -270,6 +299,10 @@ class AccessControlController extends Controller
         }
 
         $user->syncRoles($role);
+        $auditLogger->record('access.user_role_assigned', $user, [
+            'previous_roles' => $previousRoles,
+            'new_role' => $role->name,
+        ]);
 
         return response()->json(['message' => 'Роль пользователя обновлена.']);
     }

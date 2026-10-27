@@ -7,6 +7,7 @@ use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoWebhookReceived;
 use App\Jobs\EscalateUnacceptedJivoChat;
+use App\Jobs\PersistAuditLog;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -16,6 +17,7 @@ use App\Models\JivoMessage;
 use App\Models\User;
 use App\Services\Jivo\JivoWebhookProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -25,6 +27,7 @@ uses(RefreshDatabase::class);
 
 it('returns ok for a Jivo webhook and dispatches the processing event', function (): void {
     Event::fake();
+    Bus::fake([PersistAuditLog::class]);
 
     $payload = [
         'event_name' => 'chat_accepted',
@@ -74,9 +77,21 @@ it('returns ok for a Jivo webhook and dispatches the processing event', function
         JivoWebhookReceived::class,
         fn (JivoWebhookReceived $event) => $event->payload['chat_id'] === 'chat-123'
     );
+
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'jivo.webhook_received'
+            && $job->payload['event'] === 'chat_accepted'
+            && $job->payload['jivo_chat_id'] === 'chat-123'
+            && in_array('visitor', $job->payload['payload_keys'], true)
+            && ! array_key_exists('visitor', $job->payload)
+            && ! array_key_exists('email', $job->payload),
+    );
 });
 
 it('does not duplicate a chat when a Jivo message webhook is delivered repeatedly', function (): void {
+    Bus::fake([PersistAuditLog::class]);
+
     $payload = [
         'event' => 'CLIENT_MESSAGE',
         'chat_id' => 22115,
@@ -98,6 +113,15 @@ it('does not duplicate a chat when a Jivo message webhook is delivered repeatedl
 
     expect(JivoClient::query()->count())->toBe(1)
         ->and(JivoChat::query()->where('jivo_chat_id', 22115)->count())->toBe(1);
+
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'chat.created',
+    );
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'message.received',
+    );
 });
 
 it('preserves an accepted chat assignment when another client message arrives', function (): void {

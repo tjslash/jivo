@@ -11,6 +11,7 @@ use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoMessageTyping;
 use App\Events\JivoMessageUnfinished;
+use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
@@ -27,6 +28,7 @@ class JivoWebhookProcessor
 {
     public function __construct(
         private readonly DistributionRuleEngine $distributionRuleEngine,
+        private readonly AuditLogger $auditLogger,
     ) {}
 
     /**
@@ -86,11 +88,34 @@ class JivoWebhookProcessor
             $messageModel = JivoMessage::create($this->buildMessageData($chatModel, $clientModel, $message));
 
             if ($chatModel->wasRecentlyCreated) {
-                $this->distributionRuleEngine->apply(
+                $this->auditLogger->record('chat.created', $chatModel, [
+                    'jivo_chat_id' => $chatModel->jivo_chat_id,
+                    'client_id' => $clientModel->id,
+                    'channel_type' => $chatModel->channel_type,
+                ], departmentId: $chatModel->department_id);
+            }
+
+            if ($chatModel->wasRecentlyCreated) {
+                $assignee = $this->distributionRuleEngine->apply(
                     $chatModel,
                     is_string($message['text'] ?? null) ? $message['text'] : '',
                 );
+
+                if ($assignee !== null) {
+                    $chatModel->refresh();
+                    $this->auditLogger->record('chat.notification_sent', $chatModel, [
+                        'recipient_user_id' => $assignee->id,
+                        'channel_type' => $chatModel->channel_type,
+                    ], departmentId: $chatModel->department_id);
+                }
             }
+
+            $this->auditLogger->record('message.received', $chatModel, [
+                'message_id' => $messageModel->id,
+                'message_type' => $messageModel->type,
+                'direction' => 'incoming',
+                'client_id' => $clientModel->id,
+            ], departmentId: $chatModel->department_id);
 
             broadcast(new JivoMessageCreated($messageModel->fresh()));
 
@@ -121,7 +146,17 @@ class JivoWebhookProcessor
     protected function handleChatClosed(array $payload): void
     {
         $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
-        $chat?->update(['status' => 'closed', 'finished_at' => Carbon::now()]);
+        $previousStatus = $chat?->status;
+
+        if ($chat !== null && $chat->status !== 'closed') {
+            $chat->update(['status' => 'closed', 'finished_at' => Carbon::now()]);
+            $this->auditLogger->record('chat.closed', $chat, [
+                'previous_status' => $previousStatus,
+                'status' => 'closed',
+                'source' => 'jivo',
+            ], departmentId: $chat->department_id);
+        }
+
         broadcast(new JivoChatListUpdated($chat->id ?? null));
         Log::channel('jivo')->info('Chat closed event received', ['payload' => $payload]);
     }
@@ -409,7 +444,7 @@ class JivoWebhookProcessor
             return;
         }
 
-        JivoClient::updateOrCreate(
+        $client = JivoClient::updateOrCreate(
             ['jivo_client_id' => (string) $clientId],
             [
                 'name' => $visitor['name'] ?? null,
@@ -417,5 +452,15 @@ class JivoWebhookProcessor
                 'has_contacts' => (bool) ($visitor['has_contacts'] ?? false),
             ],
         );
+
+        $departmentId = $client->chats()
+            ->whereNotNull('department_id')
+            ->latest('updated_at')
+            ->value('department_id');
+
+        $this->auditLogger->record('contact.synchronized', $client, [
+            'client_id' => $client->id,
+            'changed_fields' => array_keys($client->getChanges()),
+        ], departmentId: $departmentId === null ? null : (int) $departmentId);
     }
 }

@@ -7,6 +7,7 @@ use App\Enums\UserStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Jobs\EscalateUnacceptedJivoChat;
+use App\Jobs\PersistAuditLog;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -17,11 +18,13 @@ use App\Notifications\Jivo\EmailNotification;
 use App\Services\Distribution\DistributionRuleEngine;
 use App\Services\Jivo\JivoChatProcessor;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
 it('applies the first matching rule by priority and evaluates chat and employee data', function (): void {
+    Bus::fake([PersistAuditLog::class]);
     Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
     Queue::fake([EscalateUnacceptedJivoChat::class]);
 
@@ -56,7 +59,7 @@ it('applies the first matching rule by priority and evaluates chat and employee 
         'status' => 'active',
     ]);
 
-    DistributionRule::factory()->create([
+    $rule = DistributionRule::factory()->create([
         'name' => 'Основное правило',
         'conditions' => [
             'match' => 'all',
@@ -116,6 +119,35 @@ it('applies the first matching rule by priority and evaluates chat and employee 
         ->and($chat->assigned_user_id)->toBe($qualifiedEmployee->id)
         ->and($chat->channel_type)->toBe('avito')
         ->and($chat->client->meta['region'])->toBe('Московская область');
+
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'chat.assignment_selected'
+            && $job->entityId === $chat->id
+            && $job->departmentId === $priorityDepartment->id
+            && $job->payload['source'] === 'distribution_rule'
+            && $job->payload['distribution_rule_id'] === $rule->id
+            && $job->payload['selected_user_id'] === $qualifiedEmployee->id
+            && $job->payload['candidate_count'] === 1,
+    );
+});
+
+it('logs when no distribution rule can assign a new chat', function (): void {
+    Bus::fake([PersistAuditLog::class]);
+    $chat = JivoChat::factory()->create(['status' => 'active']);
+
+    $assignedManager = app(DistributionRuleEngine::class)->apply($chat, 'Нужна консультация');
+
+    expect($assignedManager)->toBeNull()
+        ->and($chat->fresh()->assigned_user_id)->toBeNull();
+
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'chat.assignment_not_found'
+            && $job->entityId === $chat->id
+            && $job->payload['source'] === 'distribution_rule'
+            && $job->payload['reason'] === 'no_matching_rule_or_available_employee',
+    );
 });
 
 it('skips an unavailable employee and continues to the next matching rule', function (): void {

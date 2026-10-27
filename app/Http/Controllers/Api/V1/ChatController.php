@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Events\JivoChatListUpdated;
 use App\Http\Requests\Jivo\CloseJivoChatRequest;
 use App\Http\Requests\Jivo\RequestJivoChatRatingRequest;
+use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Models\User;
 use App\Services\Jivo\JivoChatProcessor;
@@ -62,7 +63,7 @@ class ChatController extends Controller
      * @param  Request  $request  HTTP-запрос менеджера.
      * @param  JivoChat  $chat  Принимаемый чат.
      */
-    public function accept(Request $request, JivoChat $chat): JsonResponse
+    public function accept(Request $request, JivoChat $chat, AuditLogger $auditLogger): JsonResponse
     {
         $user = $request->user();
 
@@ -91,6 +92,11 @@ class ChatController extends Controller
             ], 409);
         }
 
+        $auditLogger->record('chat.accepted', $chat, [
+            'status' => 'accepted',
+            'accepted_at' => now()->toIso8601String(),
+        ], $user, $chat->department_id);
+
         broadcast(new JivoChatListUpdated($chat->id));
 
         return response()->json(['result' => 'ok']);
@@ -107,8 +113,18 @@ class ChatController extends Controller
         CloseJivoChatRequest $request,
         JivoChat $chat,
         JivoChatProcessor $processor,
+        AuditLogger $auditLogger,
     ): JsonResponse {
+        $wasClosed = $chat->status === 'closed';
+        $previousStatus = $chat->status;
         $processor->close($chat);
+
+        if (! $wasClosed && $chat->fresh()->status === 'closed') {
+            $auditLogger->record('chat.closed', $chat, [
+                'previous_status' => $previousStatus,
+                'status' => 'closed',
+            ], $request->user(), $chat->department_id);
+        }
 
         return response()->json([
             'result' => 'ok',

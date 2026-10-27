@@ -6,6 +6,7 @@ use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Exceptions\JivoDeliveryException;
+use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
@@ -23,6 +24,7 @@ class JivoChatProcessor
 {
     public function __construct(
         private readonly DistributionRuleEngine $distributionRuleEngine,
+        private readonly AuditLogger $auditLogger,
     ) {}
 
     /**
@@ -225,6 +227,14 @@ class JivoChatProcessor
         );
         $isNewChat = $chat->wasRecentlyCreated;
 
+        if ($isNewChat) {
+            $this->auditLogger->record('chat.created', $chat, [
+                'jivo_chat_id' => $chat->jivo_chat_id,
+                'client_id' => $client->id,
+                'channel_type' => $chat->channel_type,
+            ], departmentId: $chat->department_id);
+        }
+
         if (
             (! is_string($messageText) || $messageText === '')
             && ! is_string($messageFile)
@@ -254,11 +264,26 @@ class JivoChatProcessor
         $chat->touch();
 
         if ($isNewChat) {
-            $this->distributionRuleEngine->apply(
+            $assignee = $this->distributionRuleEngine->apply(
                 $chat,
                 is_string($messageText) ? $messageText : '',
             );
+
+            if ($assignee !== null) {
+                $chat->refresh();
+                $this->auditLogger->record('chat.notification_sent', $chat, [
+                    'recipient_user_id' => $assignee->id,
+                    'channel_type' => $chat->channel_type,
+                ], departmentId: $chat->department_id);
+            }
         }
+
+        $this->auditLogger->record('message.received', $chat, [
+            'message_id' => $message->id,
+            'message_type' => $message->type,
+            'direction' => 'incoming',
+            'client_id' => $client->id,
+        ], departmentId: $chat->department_id);
 
         broadcast(new JivoMessageCreated($message->fresh()));
         broadcast(new JivoChatListUpdated($chat->id));

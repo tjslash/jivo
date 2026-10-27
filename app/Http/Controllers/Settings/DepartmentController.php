@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\SaveDepartmentRequest;
+use App\Logging\AuditLogger;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\User;
@@ -61,7 +62,7 @@ class DepartmentController extends Controller
     /**
      * Создаёт отдел.
      */
-    public function store(SaveDepartmentRequest $request): JsonResponse
+    public function store(SaveDepartmentRequest $request, AuditLogger $auditLogger): JsonResponse
     {
         $validated = $request->validated();
 
@@ -75,6 +76,11 @@ class DepartmentController extends Controller
                 ?? Department::DEFAULT_MANAGER_SEARCH_RETRIES,
         ]);
         $department->users()->sync($validated['user_ids'] ?? []);
+        $auditLogger->record('department.created', $department, [
+            'name' => $department->name,
+            'rop_id' => $department->rop_id,
+            'user_ids' => $validated['user_ids'] ?? [],
+        ], departmentId: $department->id);
 
         return response()->json(['department' => $this->present($department)], 201);
     }
@@ -82,8 +88,11 @@ class DepartmentController extends Controller
     /**
      * Изменяет отдел. Назначать руководителя может только пользователь с правом управления всеми отделами.
      */
-    public function update(SaveDepartmentRequest $request, Department $department): JsonResponse
-    {
+    public function update(
+        SaveDepartmentRequest $request,
+        Department $department,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         $validated = $request->validated();
         $attributes = ['name' => $validated['name'], 'slug' => $validated['slug']];
 
@@ -99,6 +108,10 @@ class DepartmentController extends Controller
 
         $department->update($attributes);
         $department->users()->sync($validated['user_ids'] ?? []);
+        $auditLogger->record('department.updated', $department, [
+            'changed_fields' => array_keys($attributes),
+            'user_ids' => $validated['user_ids'] ?? [],
+        ], departmentId: $department->id);
 
         return response()->json(['department' => $this->present($department)]);
     }
@@ -106,7 +119,7 @@ class DepartmentController extends Controller
     /**
      * Удаляет отдел, если с ним не связаны сотрудники, правила и чаты.
      */
-    public function destroy(Department $department): JsonResponse
+    public function destroy(Department $department, AuditLogger $auditLogger): JsonResponse
     {
         Gate::authorize('delete', $department);
 
@@ -116,6 +129,9 @@ class DepartmentController extends Controller
             ], 422);
         }
 
+        $auditLogger->record('department.deleted', $department, [
+            'name' => $department->name,
+        ], departmentId: $department->id);
         $department->delete();
 
         return response()->json(['message' => 'Отдел удалён.']);

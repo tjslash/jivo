@@ -5,6 +5,7 @@ namespace App\Services\Distribution;
 use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Jobs\EscalateUnacceptedJivoChat;
+use App\Logging\AuditLogger;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -22,6 +23,7 @@ class DistributionRuleEngine
         private readonly DistributionRuleParser $parser,
         private readonly DistributionRuleEvaluator $evaluator,
         private readonly JivoChatNotificationDispatcher $notificationDispatcher,
+        private readonly AuditLogger $auditLogger,
     ) {}
 
     /**
@@ -145,6 +147,14 @@ class DistributionRuleEngine
                 'assigned_user_id' => $assignee->id,
                 'meta' => $meta,
             ]);
+            $this->auditLogger->record('chat.assignment_selected', $chat, [
+                'source' => 'distribution_rule',
+                'distribution_rule_id' => $rule->id,
+                'selected_user_id' => $assignee->id,
+                'candidate_count' => count($matchingCandidates),
+                'active_chats_count' => (int) $assignee->getAttribute('active_chats_count'),
+                'average_rating' => $ratingAverages[$assignee->id] ?? null,
+            ], departmentId: (int) $targetDepartmentId);
 
             EscalateUnacceptedJivoChat::dispatch(
                 $chat->id,
@@ -163,6 +173,12 @@ class DistributionRuleEngine
             return $assignee;
         }
 
+        $this->auditLogger->record('chat.assignment_not_found', $chat, [
+            'source' => 'distribution_rule',
+            'reason' => 'no_matching_rule_or_available_employee',
+            'rules_checked' => $rules->modelKeys(),
+        ], departmentId: $chat->department_id);
+
         return null;
     }
 
@@ -176,6 +192,12 @@ class DistributionRuleEngine
     public function findNextAvailableManager(JivoChat $chat, array $excludedUserIds): ?User
     {
         if ($chat->department_id === null) {
+            $this->auditLogger->record('chat.assignment_not_found', $chat, [
+                'source' => 'escalation',
+                'reason' => 'department_missing',
+                'excluded_user_ids' => $excludedUserIds,
+            ]);
+
             return null;
         }
 
@@ -191,6 +213,12 @@ class DistributionRuleEngine
             ->get();
 
         if ($candidates->isEmpty()) {
+            $this->auditLogger->record('chat.assignment_not_found', $chat, [
+                'source' => 'escalation',
+                'reason' => 'no_available_employee',
+                'excluded_user_ids' => $excludedUserIds,
+            ], departmentId: $chat->department_id);
+
             return null;
         }
 
@@ -210,7 +238,28 @@ class DistributionRuleEngine
             return $ratingOrder !== 0 ? $ratingOrder : $first->id <=> $second->id;
         });
 
-        return $matchingCandidates[0] ?? null;
+        $assignee = $matchingCandidates[0] ?? null;
+
+        if ($assignee === null) {
+            $this->auditLogger->record('chat.assignment_not_found', $chat, [
+                'source' => 'escalation',
+                'reason' => 'no_available_employee',
+                'excluded_user_ids' => $excludedUserIds,
+            ], departmentId: $chat->department_id);
+
+            return null;
+        }
+
+        $this->auditLogger->record('chat.assignment_selected', $chat, [
+            'source' => 'escalation',
+            'selected_user_id' => $assignee->id,
+            'candidate_count' => count($matchingCandidates),
+            'excluded_user_ids' => $excludedUserIds,
+            'active_chats_count' => (int) $assignee->getAttribute('active_chats_count'),
+            'average_rating' => $ratingAverages[$assignee->id] ?? null,
+        ], departmentId: $chat->department_id);
+
+        return $assignee;
     }
 
     /**

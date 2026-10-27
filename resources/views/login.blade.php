@@ -8,10 +8,9 @@
         </p>
         @if (auth()->check())
             <p>Вы вошли как {{ auth()->user()->name }}.</p>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button class="btn primary" type="submit">Выйти</button>
-            </form>
+            <a href="{{ route('dashboard') }}" class="btn primary">
+                Перейти в панель управления
+            </a>
         @else
             @error('crm')
                 <p role="alert">{{ $message }}</p>
