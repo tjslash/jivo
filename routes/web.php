@@ -8,6 +8,7 @@ use App\Http\Controllers\DocsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Settings\DepartmentController;
 use App\Http\Controllers\Settings\DistributionRuleController;
+use App\Http\Controllers\Settings\NotificationTemplateController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -64,6 +65,14 @@ Route::prefix('settings/distribution-rules')->name('settings.distribution-rules.
     Route::post('', [DistributionRuleController::class, 'store'])->name('store');
     Route::patch('{distributionRule}', [DistributionRuleController::class, 'update'])->name('update');
     Route::delete('{distributionRule}', [DistributionRuleController::class, 'destroy'])->name('destroy');
+});
+
+Route::prefix('settings/notification-templates')->name('settings.notification-templates.')->middleware(['auth', 'can:manage-notification-templates'])->group(function (): void {
+    Route::get('', [NotificationTemplateController::class, 'index'])->name('index');
+    Route::get('data', [NotificationTemplateController::class, 'data'])->name('data');
+    Route::post('', [NotificationTemplateController::class, 'store'])->name('store');
+    Route::patch('{notificationTemplate}', [NotificationTemplateController::class, 'update'])->name('update');
+    Route::delete('{notificationTemplate}', [NotificationTemplateController::class, 'destroy'])->name('destroy');
 });
 
 Route::prefix('settings/departments')->name('settings.departments.')->middleware(['auth', 'can:viewAny,App\Models\Department'])->group(function (): void {

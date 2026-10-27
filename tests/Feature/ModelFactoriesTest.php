@@ -4,6 +4,7 @@ use App\Enums\JivoAttachment as JivoAttachmentType;
 use App\Enums\JivoMessageDirection;
 use App\Enums\JivoRating;
 use App\Enums\NotificationChannel;
+use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Models\Department;
 use App\Models\DistributionRule;
@@ -47,6 +48,7 @@ it('casts model enum attributes to their backed enum types', function (): void {
     ]);
     $template = NotificationTemplate::factory()->create([
         'channel' => NotificationChannel::Telegram,
+        'subject' => NotificationTemplateSubject::NewChat,
     ]);
     $message = JivoMessage::factory()->create([
         'direction' => JivoMessageDirection::Incoming,
@@ -59,6 +61,7 @@ it('casts model enum attributes to their backed enum types', function (): void {
         ->and($attachment->refresh()->type)->toBe(JivoAttachmentType::Photo)
         ->and($setting->refresh()->channel)->toBe(NotificationChannel::Email)
         ->and($template->refresh()->channel)->toBe(NotificationChannel::Telegram)
+        ->and($template->subject)->toBe(NotificationTemplateSubject::NewChat)
         ->and($message->refresh()->direction)->toBe(JivoMessageDirection::Incoming)
         ->and($rating->refresh()->rating)->toBe(JivoRating::GoodNormal);
 });

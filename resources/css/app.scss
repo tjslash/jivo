@@ -10,6 +10,7 @@
 @use './login';
 @use './access';
 @use './distribution-rules';
+@use './notification-templates';
 
 * {
     box-sizing: border-box;

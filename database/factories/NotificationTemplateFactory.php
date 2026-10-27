@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\NotificationTemplateSubject;
 use App\Models\NotificationTemplate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,7 +20,7 @@ class NotificationTemplateFactory extends Factory
     {
         return [
             'channel' => fake()->randomElement(['sms', 'telegram', 'max', 'email', 'push']),
-            'subject' => fake()->sentence(),
+            'subject' => fake()->randomElement(NotificationTemplateSubject::cases()),
             'body' => fake()->paragraphs(3, true),
         ];
     }

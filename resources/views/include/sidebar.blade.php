@@ -29,6 +29,11 @@
                 <span class="txt">Правила распределения</span>
             </a>
         @endcan
+        @can('manage-notification-templates')
+            <a href="{{ route('settings.notification-templates.index') }}" class="{{ request()->routeIs('settings.notification-templates.*') ? 'active' : '' }}">
+                <span class="txt">Настройки оповещений</span>
+            </a>
+        @endcan
         @can('viewAny', App\Models\Department::class)
             <a href="{{ route('settings.departments.index') }}" class="{{ request()->routeIs('settings.departments.*') ? 'active' : '' }}">
                 <span class="txt">Отделы</span>

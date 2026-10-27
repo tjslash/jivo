@@ -12,6 +12,7 @@ import AccessPermissions from './components/access/AccessPermissions.vue';
 import AccessUsers from './components/access/AccessUsers.vue';
 import Departments from './components/settings/Departments.vue';
 import DistributionRules from './components/settings/DistributionRules.vue';
+import NotificationTemplates from './components/settings/NotificationTemplates.vue';
 import Profile from './components/Profile.vue';
 
 if (typeof document !== 'undefined') {
@@ -129,6 +130,16 @@ if (typeof document !== 'undefined') {
         createApp(Departments, {
             csrfToken: departments.dataset.csrfToken,
         }).mount(departments);
+    }
+
+    const notificationTemplates = document.querySelector<HTMLElement>(
+        '#notification-templates-app',
+    );
+
+    if (notificationTemplates?.dataset.csrfToken) {
+        createApp(NotificationTemplates, {
+            csrfToken: notificationTemplates.dataset.csrfToken,
+        }).mount(notificationTemplates);
     }
 
     const profile = document.querySelector<HTMLElement>('#profile-app');
