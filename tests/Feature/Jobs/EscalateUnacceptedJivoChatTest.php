@@ -1,14 +1,21 @@
 <?php
 
+use App\Enums\NotificationChannel;
+use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Events\JivoChatListUpdated;
 use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
+use App\Models\NotificationSetting;
 use App\Models\User;
+use App\Notifications\Jivo\SmsNotification;
+use App\Notifications\Jivo\TelegramNotification;
 use App\Services\Distribution\DistributionRuleEngine;
+use App\Services\Notifications\JivoChatNotificationDispatcher;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
@@ -61,6 +68,14 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
     $firstManager = User::factory()->create(['status' => UserStatus::Available]);
     $nextManager = User::factory()->create(['status' => UserStatus::Available]);
     $department->users()->attach([$firstManager->id, $nextManager->id]);
+    NotificationSetting::factory()->for($firstManager)->create([
+        'channel' => NotificationChannel::Sms,
+        'address' => '+79990000001',
+    ]);
+    NotificationSetting::factory()->for($nextManager)->create([
+        'channel' => NotificationChannel::Telegram,
+        'address' => '123456789',
+    ]);
     $assignmentToken = Str::uuid()->toString();
     $chat = JivoChat::factory()->create([
         'department_id' => $department->id,
@@ -75,9 +90,13 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
 
     Queue::fake([EscalateUnacceptedJivoChat::class]);
     Event::fake([JivoChatListUpdated::class]);
+    Notification::fake();
 
     (new EscalateUnacceptedJivoChat($chat->id, $firstManager->id, $assignmentToken))
-        ->handle(app(DistributionRuleEngine::class));
+        ->handle(
+            app(DistributionRuleEngine::class),
+            app(JivoChatNotificationDispatcher::class),
+        );
 
     $chat->refresh();
 
@@ -97,6 +116,16 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
         JivoChatListUpdated::class,
         fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id,
     );
+    Notification::assertSentTo(
+        $firstManager,
+        SmsNotification::class,
+        fn (SmsNotification $notification): bool => $notification->templateSubject === NotificationTemplateSubject::UnansweredChatReminder,
+    );
+    Notification::assertSentTo(
+        $nextManager,
+        TelegramNotification::class,
+        fn (TelegramNotification $notification): bool => $notification->templateSubject === NotificationTemplateSubject::NewManagerAssigned,
+    );
 });
 
 it('unassigns the chat after the configured number of repeated searches', function (): void {
@@ -106,6 +135,10 @@ it('unassigns the chat after the configured number of repeated searches', functi
     $firstManager = User::factory()->create(['status' => UserStatus::Available]);
     $lastManager = User::factory()->create(['status' => UserStatus::Available]);
     $department->users()->attach([$firstManager->id, $lastManager->id]);
+    NotificationSetting::factory()->for($lastManager)->create([
+        'channel' => NotificationChannel::Sms,
+        'address' => '+79990000002',
+    ]);
     $assignmentToken = Str::uuid()->toString();
     $chat = JivoChat::factory()->create([
         'department_id' => $department->id,
@@ -119,15 +152,25 @@ it('unassigns the chat after the configured number of repeated searches', functi
     ]);
 
     Queue::fake([EscalateUnacceptedJivoChat::class]);
+    Notification::fake();
 
     (new EscalateUnacceptedJivoChat($chat->id, $lastManager->id, $assignmentToken))
-        ->handle(app(DistributionRuleEngine::class));
+        ->handle(
+            app(DistributionRuleEngine::class),
+            app(JivoChatNotificationDispatcher::class),
+        );
 
     expect($chat->fresh()->assigned_user_id)->toBeNull()
         ->and($chat->fresh()->status)->toBe('offline')
         ->and($chat->fresh()->meta['escalation_retries'])->toBe(1);
 
     Queue::assertNotPushed(EscalateUnacceptedJivoChat::class);
+    Notification::assertSentTo(
+        $lastManager,
+        SmsNotification::class,
+        fn (SmsNotification $notification): bool => $notification->templateSubject === NotificationTemplateSubject::UnansweredChatReminder,
+    );
+    Notification::assertNotSentTo($firstManager, TelegramNotification::class);
 });
 
 it('does not reassign a chat that was accepted before its timeout', function (): void {
@@ -150,7 +193,10 @@ it('does not reassign a chat that was accepted before its timeout', function ():
     Queue::fake([EscalateUnacceptedJivoChat::class]);
 
     (new EscalateUnacceptedJivoChat($chat->id, $manager->id, $assignmentToken))
-        ->handle(app(DistributionRuleEngine::class));
+        ->handle(
+            app(DistributionRuleEngine::class),
+            app(JivoChatNotificationDispatcher::class),
+        );
 
     expect($chat->fresh()->assigned_user_id)->toBe($manager->id)
         ->and($chat->fresh()->status)->toBe('accepted');

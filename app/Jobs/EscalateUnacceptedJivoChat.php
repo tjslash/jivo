@@ -2,9 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Enums\NotificationTemplateSubject;
 use App\Events\JivoChatListUpdated;
 use App\Models\JivoChat;
 use App\Services\Distribution\DistributionRuleEngine;
+use App\Services\Notifications\JivoChatNotificationDispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
@@ -25,9 +27,11 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
     /**
      * Переназначает чат следующему менеджеру, если текущий не принял его вовремя.
      */
-    public function handle(DistributionRuleEngine $distributionRuleEngine): void
-    {
-        $chat = DB::transaction(function () use ($distributionRuleEngine): ?JivoChat {
+    public function handle(
+        DistributionRuleEngine $distributionRuleEngine,
+        JivoChatNotificationDispatcher $notificationDispatcher,
+    ): void {
+        $chat = DB::transaction(function () use ($distributionRuleEngine, $notificationDispatcher): ?JivoChat {
             $chat = JivoChat::query()
                 ->lockForUpdate()
                 ->find($this->chatId);
@@ -39,6 +43,16 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
                 || ($chat->meta['assignment_token'] ?? null) !== $this->assignmentToken
             ) {
                 return null;
+            }
+
+            $previousManager = $chat->assignedUser;
+
+            if ($previousManager !== null) {
+                $notificationDispatcher->send(
+                    $previousManager,
+                    $chat,
+                    NotificationTemplateSubject::UnansweredChatReminder,
+                );
             }
 
             $department = $chat->department;
@@ -83,6 +97,12 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
                 'assigned_user_id' => $nextManager->id,
                 'meta' => $meta,
             ]);
+
+            $notificationDispatcher->send(
+                $nextManager,
+                $chat,
+                NotificationTemplateSubject::NewManagerAssigned,
+            );
 
             self::dispatch($chat->id, $nextManager->id, $assignmentToken)
                 ->delay(now()->addSeconds($department->acceptance_timeout_seconds))

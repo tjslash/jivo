@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Notifications\Channels;
+
+use App\Enums\NotificationChannel as NotificationChannelType;
+use App\Models\NotificationSetting;
+use App\Models\NotificationTemplate;
+use App\Models\User;
+use App\Notifications\Jivo\ChatLifecycleNotification;
+use App\Services\Notifications\NotifierManager;
+use App\Services\NotificationTemplateRenderer;
+use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
+use RuntimeException;
+
+abstract class NotificationChannelAdapter
+{
+    public function __construct(
+        private readonly NotifierManager $notifierManager,
+        private readonly NotificationTemplateRenderer $renderer,
+    ) {}
+
+    abstract protected function channel(): NotificationChannelType;
+
+    public function send(object $notifiable, Notification $notification): void
+    {
+        if (! $notifiable instanceof User || ! $notification instanceof ChatLifecycleNotification) {
+            throw new InvalidArgumentException('Канал поддерживает только оповещения о событиях чата для менеджеров.');
+        }
+
+        $setting = $notifiable->notificationSettings()
+            ->where('channel', $this->channel()->value)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first();
+
+        if (! $setting instanceof NotificationSetting) {
+            return;
+        }
+
+        $template = NotificationTemplate::query()
+            ->where('channel', $this->channel()->value)
+            ->where('subject', $notification->templateSubject->value)
+            ->orderBy('id')
+            ->first();
+
+        if (! $template instanceof NotificationTemplate) {
+            Log::warning('Не найден шаблон для оповещения о чате.', [
+                'user_id' => $notifiable->id,
+                'channel' => $this->channel()->value,
+                'subject' => $notification->templateSubject->value,
+            ]);
+
+            return;
+        }
+
+        $recipient = $setting->getAttribute('address');
+
+        if (! is_string($recipient) || trim($recipient) === '') {
+            throw new RuntimeException('Для активного канала оповещений не задан адрес получателя.');
+        }
+
+        $this->notifierManager
+            ->forChannel($this->channel())
+            ->send(
+                $recipient,
+                $notification->templateSubject->value,
+                $this->renderer->render($template, $notification->placeholders($notifiable)),
+            );
+    }
+}
