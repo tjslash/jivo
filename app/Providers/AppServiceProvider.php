@@ -45,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('view-settings', fn (User $user): bool => app(SettingsPolicy::class)->view($user));
         Gate::define('manage-settings', fn (User $user): bool => app(SettingsPolicy::class)->update($user));
+        Gate::define('manage-notification-templates', fn (User $user): bool => AccessControl::hasPermission($user, 'settings.manage.all'));
         Gate::define('view-audit-logs', fn (User $user): bool => app(AuditLogPolicy::class)->viewAny($user));
         Gate::define('view-statistics', fn (User $user): bool => app(StatisticsPolicy::class)->viewAny($user));
         Gate::define('manage-access', fn (User $user): bool => AccessControl::hasPermission($user, 'access.manage'));

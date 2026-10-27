@@ -1,0 +1,121 @@
+.notification-templates {
+    display: grid;
+    gap: 16px;
+}
+
+.notification-templates-heading,
+.notification-template-header,
+.notification-template-actions,
+.notification-template-form-actions,
+.notification-template-placeholders {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.notification-templates-heading,
+.notification-template-header {
+    justify-content: space-between;
+}
+
+.notification-templates-list,
+.notification-template-form {
+    display: grid;
+    gap: 14px;
+}
+
+.notification-template {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--border, #e3e7eb);
+    border-radius: 8px;
+}
+
+.notification-template-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.notification-template-channel {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #1d4ed8;
+}
+
+.notification-template-body {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.notification-template-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.notification-template-field label {
+    color: #6b7280;
+    font-size: 12.5px;
+}
+
+.notification-template-field input,
+.notification-template-field select,
+.notification-template-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border, #e3e7eb);
+    border-radius: 6px;
+    background: white;
+    color: inherit;
+    font: inherit;
+}
+
+.notification-template-field textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.notification-template-placeholders {
+    align-items: flex-start;
+}
+
+.notification-template-placeholder {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
+    text-align: left;
+}
+
+.notification-template-placeholder code {
+    font-size: 11px;
+}
+
+.notification-template-placeholder span {
+    color: #6b7280;
+    font-size: 11px;
+}
+
+.notification-template-form-actions {
+    justify-content: flex-end;
+}
+
+.notification-templates-message {
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    .notification-templates-heading,
+    .notification-template-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
