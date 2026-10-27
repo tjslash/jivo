@@ -12,6 +12,7 @@ import AccessPermissions from './components/access/AccessPermissions.vue';
 import AccessUsers from './components/access/AccessUsers.vue';
 import Departments from './components/settings/Departments.vue';
 import DistributionRules from './components/settings/DistributionRules.vue';
+import Profile from './components/Profile.vue';
 
 if (typeof document !== 'undefined') {
     const sidebar = document.querySelector<HTMLElement>('#chat-sidebar-app');
@@ -128,5 +129,13 @@ if (typeof document !== 'undefined') {
         createApp(Departments, {
             csrfToken: departments.dataset.csrfToken,
         }).mount(departments);
+    }
+
+    const profile = document.querySelector<HTMLElement>('#profile-app');
+
+    if (profile?.dataset.csrfToken) {
+        createApp(Profile, {
+            csrfToken: profile.dataset.csrfToken,
+        }).mount(profile);
     }
 }

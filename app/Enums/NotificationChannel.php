@@ -28,4 +28,19 @@ enum NotificationChannel: string
      * Пуш в браузер
      */
     case Push = 'push';
+
+    /**
+     * Возвращает каналы, доступные для настройки в профиле менеджера.
+     *
+     * @return list<self>
+     */
+    public static function profileCases(): array
+    {
+        return [
+            self::Telegram,
+            self::Sms,
+            self::Max,
+            self::Email,
+        ];
+    }
 }

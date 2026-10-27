@@ -20,12 +20,12 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
- * @property int $joomla_user_id
+ * @property int|null $joomla_user_id
  * @property string $name
  * @property string $email
- * @property string $phone
- * @property string $position
- * @property string $avatar
+ * @property string|null $phone
+ * @property string|null $position
+ * @property string|null $avatar
  * @property UserStatus $status
  * @property Carbon|null $email_verified_at
  * @property string $password

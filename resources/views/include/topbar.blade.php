@@ -6,9 +6,9 @@
         <button class="icon-btn" title="Уведомления">
             🔔 3
         </button>
-        <button class="icon-btn" title="Сменить роль (демо)" onclick="switchRole()">
-            👤 {{ auth()->user()->getRoleNames()?->first() }}
-        </button>
+        <a class="icon-btn" href="{{ route('profile.index') }}">
+            👤 {{ auth()->user()->name }}
+        </a>
         <form id="logout-form" action="{{ route('logout') }}" method="POST">
             @csrf
             <button type="submit" class="icon-btn" href="{{ route('logout') }}">
