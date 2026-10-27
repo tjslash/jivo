@@ -13,7 +13,7 @@ x-app-environment: &app-environment
 
 services:
     app:
-        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        image: ${IMAGE_NAME:-ghcr.io/ltd-stm-dv/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
         restart: unless-stopped
         env_file:
             - .env
@@ -61,7 +61,7 @@ services:
                 condition: service_completed_successfully
 
     assets:
-        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        image: ${IMAGE_NAME:-ghcr.io/ltd-stm-dv/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
         restart: 'no'
         entrypoint: ['/bin/sh', '-c']
         command:
@@ -70,7 +70,7 @@ services:
             - public-assets:/assets
 
     queue:
-        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        image: ${IMAGE_NAME:-ghcr.io/ltd-stm-dv/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
         restart: unless-stopped
         env_file:
             - .env
@@ -134,7 +134,7 @@ services:
             start_period: 10s
 
     reverb:
-        image: ghcr.io/${GITHUB_REPOSITORY:-itblag/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        image: ${IMAGE_NAME:-ghcr.io/ltd-stm-dv/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
         restart: unless-stopped
         env_file:
             - .env
