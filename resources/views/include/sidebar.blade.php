@@ -21,9 +21,11 @@
         <!-- <a href="#" class="{{ request()->routeIs('stats') ? 'active' : '' }}">
             <span class="txt">Статистика</span>
         </a> -->
-        <!-- <a href="#" class="{{ request()->routeIs('journal') ? 'active' : '' }}">
-            <span class="txt">Журнал</span>
-        </a> -->
+        @can('view-audit-logs')
+            <a href="{{ route('audit-logs.index') }}" class="{{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
+                <span class="txt">Журнал действий</span>
+            </a>
+        @endcan
         @can('manage-settings')
             <a href="{{ route('settings.distribution-rules.index') }}" class="{{ request()->routeIs('settings.distribution-rules.*') ? 'active' : '' }}">
                 <span class="txt">Правила распределения</span>

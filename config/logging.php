@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\CreateAuditLogger;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -141,6 +142,12 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 30),
             'replace_placeholders' => true,
+        ],
+
+        'audit' => [
+            'driver' => 'custom',
+            'via' => CreateAuditLogger::class,
+            'level' => 'info',
         ],
 
     ],

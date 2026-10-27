@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Profile\UpdateManagerProfile;
 use App\Enums\NotificationChannel;
 use App\Http\Requests\Profile\UpdateProfileRequest;
+use App\Logging\AuditLogger;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -45,8 +46,18 @@ class ProfileController extends Controller
     public function update(
         UpdateProfileRequest $request,
         UpdateManagerProfile $updateManagerProfile,
+        AuditLogger $auditLogger,
     ): JsonResponse {
         $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $previousValues = [
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'position' => $user->position,
+            'status' => $user->status->value,
+        ];
         $validated = $request->validated();
 
         $updatedUser = $updateManagerProfile->update(
@@ -62,6 +73,46 @@ class ProfileController extends Controller
         );
 
         $updatedUser->load(['notificationSettings', 'departments']);
+
+        $changes = [];
+
+        foreach ($previousValues as $field => $previousValue) {
+            $currentValue = $field === 'status'
+                ? $updatedUser->status->value
+                : $updatedUser->getAttribute($field);
+
+            if ($previousValue !== $currentValue) {
+                $changes[$field] = [
+                    'old' => $previousValue,
+                    'new' => $currentValue,
+                ];
+            }
+        }
+
+        if ($request->hasFile('avatar')) {
+            $changes['avatar'] = ['updated' => true];
+        }
+
+        if ($changes !== []) {
+            $departmentId = $updatedUser->departments->first()?->id;
+            $auditLogger->record(
+                'user.profile_updated',
+                $updatedUser,
+                ['changes' => $changes],
+                $user,
+                $departmentId,
+            );
+
+            if (isset($changes['status'])) {
+                $auditLogger->record(
+                    'user.status_changed',
+                    $updatedUser,
+                    $changes['status'],
+                    $user,
+                    $departmentId,
+                );
+            }
+        }
 
         return response()->json([
             'profile' => $this->present($updatedUser),

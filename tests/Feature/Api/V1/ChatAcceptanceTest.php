@@ -1,8 +1,10 @@
 <?php
 
+use App\Jobs\PersistAuditLog;
 use App\Models\Department;
 use App\Models\JivoChat;
 use App\Models\User;
+use Illuminate\Support\Facades\Bus;
 
 it('lets the assigned manager accept their chat and stops its escalation state', function (): void {
     $manager = User::factory()->create();
@@ -13,6 +15,7 @@ it('lets the assigned manager accept their chat and stops its escalation state',
         'assigned_user_id' => $manager->id,
         'status' => 'active',
     ]);
+    Bus::fake([PersistAuditLog::class]);
 
     $this->actingAs($manager)
         ->postJson(route('api.v1.chats.accept', $chat))
@@ -21,6 +24,14 @@ it('lets the assigned manager accept their chat and stops its escalation state',
 
     expect($chat->fresh()->status)->toBe('accepted')
         ->and($chat->fresh()->accepted_at)->not->toBeNull();
+
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'chat.accepted'
+            && $job->userId === $manager->id
+            && $job->departmentId === $department->id
+            && $job->entityId === $chat->id,
+    );
 });
 
 it('hides another manager chat when the manager tries to accept it', function (): void {

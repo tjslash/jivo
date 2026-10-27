@@ -5,6 +5,8 @@ use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Events\JivoChatListUpdated;
 use App\Jobs\EscalateUnacceptedJivoChat;
+use App\Jobs\PersistAuditLog;
+use App\Logging\AuditLogger;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
@@ -14,6 +16,7 @@ use App\Notifications\Jivo\SmsNotification;
 use App\Notifications\Jivo\TelegramNotification;
 use App\Services\Distribution\DistributionRuleEngine;
 use App\Services\Notifications\JivoChatNotificationDispatcher;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -59,6 +62,7 @@ it('schedules the initial acceptance timeout from department settings', function
 });
 
 it('reassigns an unaccepted chat and starts the next timeout for its department', function (): void {
+    Bus::fake([PersistAuditLog::class]);
     $this->travelTo('2026-10-20 00:00:00');
 
     $department = Department::factory()->create([
@@ -96,6 +100,7 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
         ->handle(
             app(DistributionRuleEngine::class),
             app(JivoChatNotificationDispatcher::class),
+            app(AuditLogger::class),
         );
 
     $chat->refresh();
@@ -111,6 +116,21 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
         fn (EscalateUnacceptedJivoChat $job): bool => $job->chatId === $chat->id
             && $job->assignedUserId === $nextManager->id
             && $job->delay->toDateTimeString() === '2026-10-20 00:00:45',
+    );
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'chat.escalation_attempted'
+            && $job->entityId === $chat->id
+            && $job->payload['previous_user_id'] === $firstManager->id
+            && $job->payload['reason'] === 'acceptance_timeout'
+            && $job->payload['escalation_retries'] === 0,
+    );
+    Bus::assertDispatched(
+        PersistAuditLog::class,
+        fn (PersistAuditLog $job): bool => $job->action === 'chat.assignment_selected'
+            && $job->entityId === $chat->id
+            && $job->payload['source'] === 'escalation'
+            && $job->payload['selected_user_id'] === $nextManager->id,
     );
     Event::assertDispatched(
         JivoChatListUpdated::class,
@@ -158,6 +178,7 @@ it('unassigns the chat after the configured number of repeated searches', functi
         ->handle(
             app(DistributionRuleEngine::class),
             app(JivoChatNotificationDispatcher::class),
+            app(AuditLogger::class),
         );
 
     expect($chat->fresh()->assigned_user_id)->toBeNull()
@@ -196,6 +217,7 @@ it('does not reassign a chat that was accepted before its timeout', function ():
         ->handle(
             app(DistributionRuleEngine::class),
             app(JivoChatNotificationDispatcher::class),
+            app(AuditLogger::class),
         );
 
     expect($chat->fresh()->assigned_user_id)->toBe($manager->id)

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\DescribeDistributionRuleRequest;
 use App\Http\Requests\Settings\SaveDistributionRuleRequest;
+use App\Logging\AuditLogger;
 use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\User;
@@ -164,12 +165,16 @@ class DistributionRuleController extends Controller
     public function store(
         SaveDistributionRuleRequest $request,
         DistributionRuleParser $parser,
+        AuditLogger $auditLogger,
     ): JsonResponse {
         $validated = $request->validated();
         $validated['conditions'] = $this->parseConditions($validated['conditions'], $parser);
         $this->authorizeDepartments($request->user(), $validated);
 
         $rule = DistributionRule::query()->create($validated);
+        $auditLogger->record('distribution_rule.created', $rule, [
+            'name' => $rule->name,
+        ]);
 
         return response()->json(['rule' => $rule], 201);
     }
@@ -184,12 +189,16 @@ class DistributionRuleController extends Controller
         SaveDistributionRuleRequest $request,
         DistributionRule $distributionRule,
         DistributionRuleParser $parser,
+        AuditLogger $auditLogger,
     ): JsonResponse {
         $validated = $request->validated();
         $validated['conditions'] = $this->parseConditions($validated['conditions'], $parser);
         $this->authorizeDepartments($request->user(), $validated);
 
         $distributionRule->update($validated);
+        $auditLogger->record('distribution_rule.updated', $distributionRule, [
+            'changed_fields' => array_keys($distributionRule->getChanges()),
+        ]);
 
         return response()->json(['rule' => $distributionRule->fresh()], 200);
     }
@@ -199,9 +208,15 @@ class DistributionRuleController extends Controller
      *
      * @param  DistributionRule  $distributionRule  Удаляемое правило.
      */
-    public function destroy(Request $request, DistributionRule $distributionRule): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        DistributionRule $distributionRule,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         Gate::authorize('delete', $distributionRule);
+        $auditLogger->record('distribution_rule.deleted', $distributionRule, [
+            'name' => $distributionRule->name,
+        ]);
         $distributionRule->delete();
 
         return response()->json(['result' => 'ok']);

@@ -25,6 +25,8 @@ class Documentation
             ['slug' => 'jivo-integration', 'title' => 'Интеграция с Jivo', 'path' => 'docs/pages/jivo-integration.md'],
             ['slug' => 'distribution-rules', 'title' => 'Распределение обращений', 'path' => 'docs/pages/distribution-rules.md'],
             ['slug' => 'profile', 'title' => 'Профиль и настройки', 'path' => 'docs/pages/profile.md'],
+            ['slug' => 'notifications', 'title' => 'Уведомления о событиях', 'path' => 'docs/pages/notifications.md'],
+            ['slug' => 'audit-log', 'title' => 'Журнал действий', 'path' => 'docs/pages/audit-log.md'],
             ['slug' => 'code-quality', 'title' => 'Качество кода и тестирование', 'path' => 'docs/pages/code-quality.md'],
         ];
     }

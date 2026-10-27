@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\NotificationTemplateSubject;
 use App\Events\JivoChatListUpdated;
+use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Services\Distribution\DistributionRuleEngine;
 use App\Services\Notifications\JivoChatNotificationDispatcher;
@@ -30,8 +31,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
     public function handle(
         DistributionRuleEngine $distributionRuleEngine,
         JivoChatNotificationDispatcher $notificationDispatcher,
+        AuditLogger $auditLogger,
     ): void {
-        $chat = DB::transaction(function () use ($distributionRuleEngine, $notificationDispatcher): ?JivoChat {
+        $chat = DB::transaction(function () use (
+            $distributionRuleEngine,
+            $notificationDispatcher,
+            $auditLogger,
+        ): ?JivoChat {
             $chat = JivoChat::query()
                 ->lockForUpdate()
                 ->find($this->chatId);
@@ -44,6 +50,19 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
             ) {
                 return null;
             }
+
+            $meta = $chat->meta ?? [];
+            $retries = (int) ($meta['escalation_retries'] ?? 0);
+            $assignedUserIds = $meta['assignment_user_ids'] ?? [$this->assignedUserId];
+            $assignedUserIds = is_array($assignedUserIds)
+                ? array_values(array_unique(array_map('intval', $assignedUserIds)))
+                : [$this->assignedUserId];
+            $auditLogger->record('chat.escalation_attempted', $chat, [
+                'previous_user_id' => $this->assignedUserId,
+                'escalation_retries' => $retries,
+                'excluded_user_ids' => $assignedUserIds,
+                'reason' => 'acceptance_timeout',
+            ], departmentId: $chat->department_id);
 
             $previousManager = $chat->assignedUser;
 
@@ -62,20 +81,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
                     'chat_id' => $chat->id,
                 ]);
 
-                $this->markUnassigned($chat);
+                $this->markUnassigned($chat, $auditLogger, 'department_missing');
 
                 return $chat;
             }
 
-            $meta = $chat->meta ?? [];
-            $retries = (int) ($meta['escalation_retries'] ?? 0);
-            $assignedUserIds = $meta['assignment_user_ids'] ?? [$this->assignedUserId];
-            $assignedUserIds = is_array($assignedUserIds)
-                ? array_values(array_unique(array_map('intval', $assignedUserIds)))
-                : [$this->assignedUserId];
-
             if ($retries >= $department->manager_search_retries) {
-                $this->markUnassigned($chat);
+                $this->markUnassigned($chat, $auditLogger, 'retry_limit_reached');
 
                 return $chat;
             }
@@ -83,7 +95,7 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
             $nextManager = $distributionRuleEngine->findNextAvailableManager($chat, $assignedUserIds);
 
             if ($nextManager === null) {
-                $this->markUnassigned($chat);
+                $this->markUnassigned($chat, $auditLogger, 'no_available_manager');
 
                 return $chat;
             }
@@ -93,16 +105,27 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
             $meta['assignment_user_ids'] = [...$assignedUserIds, $nextManager->id];
             $meta['assignment_token'] = $assignmentToken;
 
+            $previousManagerId = $chat->assigned_user_id;
             $chat->update([
                 'assigned_user_id' => $nextManager->id,
                 'meta' => $meta,
             ]);
+            $auditLogger->record('chat.reassigned', $chat, [
+                'previous_user_id' => $previousManagerId,
+                'new_user_id' => $nextManager->id,
+                'reason' => 'acceptance_timeout',
+                'escalation_retries' => $retries + 1,
+            ], departmentId: $chat->department_id);
 
             $notificationDispatcher->send(
                 $nextManager,
                 $chat,
                 NotificationTemplateSubject::NewManagerAssigned,
             );
+            $auditLogger->record('chat.notification_sent', $chat, [
+                'recipient_user_id' => $nextManager->id,
+                'reason' => 'chat_reassigned',
+            ], departmentId: $chat->department_id);
 
             self::dispatch($chat->id, $nextManager->id, $assignmentToken)
                 ->delay(now()->addSeconds($department->acceptance_timeout_seconds))
@@ -119,15 +142,24 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
     /**
      * Снимает назначение с чата, для которого больше нет попыток или кандидатов.
      */
-    private function markUnassigned(JivoChat $chat): void
-    {
+    private function markUnassigned(
+        JivoChat $chat,
+        AuditLogger $auditLogger,
+        string $reason,
+    ): void {
         $meta = $chat->meta ?? [];
         $meta['assignment_token'] = null;
+        $previousManagerId = $chat->assigned_user_id;
 
         $chat->update([
             'assigned_user_id' => null,
             'status' => 'offline',
             'meta' => $meta,
         ]);
+        $auditLogger->record('chat.unassigned', $chat, [
+            'previous_user_id' => $previousManagerId,
+            'reason' => $reason,
+            'escalation_retries' => (int) ($meta['escalation_retries'] ?? 0),
+        ], departmentId: $chat->department_id);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Enums\NotificationTemplateSubject;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\SaveNotificationTemplateRequest;
+use App\Logging\AuditLogger;
 use App\Models\NotificationTemplate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -40,9 +41,15 @@ class NotificationTemplateController extends Controller
     /**
      * Создаёт шаблон оповещения.
      */
-    public function store(SaveNotificationTemplateRequest $request): JsonResponse
-    {
+    public function store(
+        SaveNotificationTemplateRequest $request,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
         $template = NotificationTemplate::query()->create($request->validated());
+        $auditLogger->record('notification_template.created', $template, [
+            'subject' => $template->subject->value,
+            'channel' => $template->channel->value,
+        ]);
 
         return response()->json(['template' => $this->present($template)], 201);
     }
@@ -53,8 +60,12 @@ class NotificationTemplateController extends Controller
     public function update(
         SaveNotificationTemplateRequest $request,
         NotificationTemplate $notificationTemplate,
+        AuditLogger $auditLogger,
     ): JsonResponse {
         $notificationTemplate->update($request->validated());
+        $auditLogger->record('notification_template.updated', $notificationTemplate, [
+            'changed_fields' => array_keys($notificationTemplate->getChanges()),
+        ]);
         $notificationTemplate->refresh();
 
         return response()->json([
@@ -65,8 +76,14 @@ class NotificationTemplateController extends Controller
     /**
      * Удаляет шаблон оповещения.
      */
-    public function destroy(NotificationTemplate $notificationTemplate): JsonResponse
-    {
+    public function destroy(
+        NotificationTemplate $notificationTemplate,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
+        $auditLogger->record('notification_template.deleted', $notificationTemplate, [
+            'subject' => $notificationTemplate->subject->value,
+            'channel' => $notificationTemplate->channel->value,
+        ]);
         $notificationTemplate->delete();
 
         return response()->json(['message' => 'Шаблон оповещения удалён.']);

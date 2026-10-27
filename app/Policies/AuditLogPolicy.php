@@ -2,8 +2,10 @@
 
 namespace App\Policies;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\AccessControl;
+use Illuminate\Database\Eloquent\Builder;
 
 class AuditLogPolicy
 {
@@ -40,5 +42,35 @@ class AuditLogPolicy
         }
 
         return AccessControl::hasPermission($user, 'audit-logs.view.own') && $ownerId === $user->id;
+    }
+
+    /**
+     * Ограничивает выборку журнала доступными пользователю записями.
+     *
+     * @param  Builder<AuditLog>  $query  Исходная выборка журнала действий.
+     * @return Builder<AuditLog> Выборка с ограничениями по правам пользователя.
+     */
+    public function scopeFor(User $user, Builder $query): Builder
+    {
+        if (AccessControl::hasPermission($user, 'audit-logs.view.all')) {
+            return $query;
+        }
+
+        $departmentIds = AccessControl::hasPermission($user, 'audit-logs.view.department')
+            ? $user->ledDepartments()->pluck('departments.id')
+            : collect();
+        $canViewOwn = AccessControl::hasPermission($user, 'audit-logs.view.own');
+
+        return $query->where(function (Builder $scope) use ($departmentIds, $canViewOwn, $user): void {
+            $scope->whereRaw('1 = 0');
+
+            if ($departmentIds->isNotEmpty()) {
+                $scope->orWhereIn('department_id', $departmentIds);
+            }
+
+            if ($canViewOwn) {
+                $scope->orWhere('user_id', $user->id);
+            }
+        });
     }
 }
