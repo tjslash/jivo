@@ -67,7 +67,7 @@ it('возвращает данные профиля вместе с отдел�
 it('сохраняет данные профиля, каналы оповещений и статус доступности', function (): void {
     Queue::fake([PersistAuditLog::class]);
 
-    $manager = User::factory()->create();
+    $manager = User::factory()->create(['status' => 'available']);
     $manager->assignRole(AccessControl::MANAGER);
 
     $this->actingAs($manager)
