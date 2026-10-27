@@ -40,6 +40,18 @@ return [
         'bot_token' => env('JIVO_BOT_TOKEN'),
     ],
 
+    'sms' => [
+        'api_key' => env('SMS_API_KEY'),
+    ],
+
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+    ],
+
+    'max' => [
+        'api_token' => env('MAX_API_TOKEN'),
+    ],
+
     'crm' => [
         'authorization_url' => env('CRM_AUTHORIZATION_URL'),
         'token_validation_url' => env('CRM_TOKEN_VALIDATION_URL'),

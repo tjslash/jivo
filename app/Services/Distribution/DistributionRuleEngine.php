@@ -2,6 +2,7 @@
 
 namespace App\Services\Distribution;
 
+use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Models\Department;
@@ -9,6 +10,7 @@ use App\Models\DistributionRule;
 use App\Models\JivoChat;
 use App\Models\JivoChatRating;
 use App\Models\User;
+use App\Services\Notifications\JivoChatNotificationDispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -19,6 +21,7 @@ class DistributionRuleEngine
     public function __construct(
         private readonly DistributionRuleParser $parser,
         private readonly DistributionRuleEvaluator $evaluator,
+        private readonly JivoChatNotificationDispatcher $notificationDispatcher,
     ) {}
 
     /**
@@ -150,6 +153,12 @@ class DistributionRuleEngine
             )
                 ->delay(now()->addSeconds($department->acceptance_timeout_seconds))
                 ->afterCommit();
+
+            $this->notificationDispatcher->send(
+                $assignee,
+                $chat,
+                NotificationTemplateSubject::NewChat,
+            );
 
             return $assignee;
         }

@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\JivoRating;
+use App\Enums\NotificationChannel;
+use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
@@ -9,9 +11,14 @@ use App\Models\Department;
 use App\Models\DistributionRule;
 use App\Models\JivoChat;
 use App\Models\JivoChatRating;
+use App\Models\NotificationSetting;
 use App\Models\User;
+use App\Notifications\Jivo\EmailNotification;
+use App\Services\Distribution\DistributionRuleEngine;
 use App\Services\Jivo\JivoChatProcessor;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
 it('applies the first matching rule by priority and evaluates chat and employee data', function (): void {
@@ -165,4 +172,43 @@ it('skips an unavailable employee and continues to the next matching rule', func
 
     expect($chat->department_id)->toBe($availableDepartment->id)
         ->and($chat->assigned_user_id)->toBe($availableEmployee->id);
+});
+
+it('marks the new-chat notification for queued after-commit delivery', function (): void {
+    $department = Department::factory()->create();
+    $manager = User::factory()->create(['status' => UserStatus::Available]);
+    $department->users()->attach($manager);
+    NotificationSetting::factory()->for($manager)->create([
+        'channel' => NotificationChannel::Email,
+        'address' => 'manager@example.com',
+    ]);
+    DistributionRule::factory()->create([
+        'conditions' => [
+            'match' => 'all',
+            'items' => [
+                ['field' => 'channel', 'operator' => 'equals', 'value' => 'avito'],
+            ],
+        ],
+        'actions' => ['department_id' => $department->id, 'user_id' => null],
+        'is_active' => true,
+        'priority' => 1,
+    ]);
+    $chat = JivoChat::factory()->create([
+        'status' => 'active',
+        'channel_type' => 'avito',
+    ]);
+    Queue::fake([EscalateUnacceptedJivoChat::class]);
+    Notification::fake();
+
+    $assignedManager = app(DistributionRuleEngine::class)->apply($chat, 'Входящее сообщение');
+
+    expect($assignedManager?->id)->toBe($manager->id);
+
+    Notification::assertSentTo(
+        $manager,
+        EmailNotification::class,
+        fn (EmailNotification $notification): bool => $notification instanceof ShouldQueue
+            && $notification->afterCommit === true
+            && $notification->templateSubject === NotificationTemplateSubject::NewChat,
+    );
 });
