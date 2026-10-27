@@ -7,6 +7,11 @@
         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <span class="txt">Дашборд</span>
         </a>
+        @can('view', auth()->user())
+            <a href="{{ route('profile.index') }}" class="{{ request()->routeIs('profile.*') ? 'active' : '' }}">
+                <span class="txt">Профиль</span>
+            </a>
+        @endcan
         @can('chats.view.own')
             <a href="{{ route('chat.index') }}" class="{{ request()->routeIs('chat.*') ? 'active' : '' }}">
                 <span class="txt">Чаты</span>
@@ -46,7 +51,7 @@
     <div class="user">
         <b>{{ auth()->user()->name }}</b>
         <div style="margin-top: 5px;">
-            <a href="https://itblag.github.io/jivo/" target="_blank" class="muted">Документация</a>
+            <a href="{{ route('docs.index') }}" class="muted">Документация</a>
         </div>
     </div>
 </aside>

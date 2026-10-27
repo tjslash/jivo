@@ -4,6 +4,8 @@ use App\Http\Controllers\AccessControlController;
 use App\Http\Controllers\Auth\CrmAuthenticationController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocsController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Settings\DepartmentController;
 use App\Http\Controllers\Settings\DistributionRuleController;
 use Illuminate\Http\RedirectResponse;
@@ -13,6 +15,19 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'login'])->name('login');
 Route::get('/dashboard', [DashboardController::class, 'dashboard'])->name('dashboard')->middleware('auth');
+
+// Документация сервиса
+Route::prefix('docs')->name('docs.')->group(function (): void {
+    Route::get('', [DocsController::class, 'index'])->name('index');
+    Route::get('{slug}', [DocsController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('show');
+});
+
+// Профиль текущего пользователя
+Route::prefix('profile')->name('profile.')->middleware('auth')->group(function (): void {
+    Route::get('', [ProfileController::class, 'index'])->name('index');
+    Route::get('data', [ProfileController::class, 'data'])->name('data');
+    Route::patch('', [ProfileController::class, 'update'])->name('update');
+});
 
 // Роли и права доступа
 Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:manage-access'])->group(function (): void {
