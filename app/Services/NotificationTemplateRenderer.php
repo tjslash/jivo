@@ -10,6 +10,7 @@ class NotificationTemplateRenderer
      * Подставляет переданные значения в известные плейсхолдеры шаблона.
      *
      * @param  array<string, int|float|string|null>  $values  Значения клиентских, канальных и менеджерских данных.
+     * @return string Сформированный текст уведомления.
      */
     public function render(NotificationTemplate $template, array $values): string
     {

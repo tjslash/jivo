@@ -9,6 +9,11 @@ use UnexpectedValueException;
 
 class AuditLogHandler extends AbstractProcessingHandler
 {
+    /**
+     * Записывает запись аудита в очередь для последующего сохранения.
+     *
+     * @param  LogRecord  $record  Запись журнала.
+     */
     protected function write(LogRecord $record): void
     {
         $context = $record->context;

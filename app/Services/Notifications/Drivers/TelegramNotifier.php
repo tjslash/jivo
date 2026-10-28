@@ -8,6 +8,15 @@ use RuntimeException;
 
 class TelegramNotifier implements Notifier
 {
+    /**
+     * Отправляет уведомление пользователю по Telegram.
+     *
+     * @param  string  $recipient  Идентификатор чата получателя.
+     * @param  string  $subject  Заголовок уведомления (не используется в Telegram).
+     * @param  string  $message  Текст уведомления.
+     *
+     * @throws RuntimeException Если произошла ошибка при отправке.
+     */
     public function send(string $recipient, string $subject, string $message): void
     {
         $botToken = config('services.telegram.bot_token');

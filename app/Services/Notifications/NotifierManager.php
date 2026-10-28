@@ -20,6 +20,11 @@ class NotifierManager
         private readonly PushNotifier $push,
     ) {}
 
+    /**
+     * Возвращает объект-уведомитель для указанного канала.
+     *
+     * @param  NotificationChannel  $channel  Канал уведомления.
+     */
     public function forChannel(NotificationChannel $channel): Notifier
     {
         return match ($channel) {

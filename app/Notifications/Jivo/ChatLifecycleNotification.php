@@ -29,6 +29,9 @@ abstract class ChatLifecycleNotification extends Notification implements ShouldQ
     }
 
     /**
+     * Возвращает массив плейсхолдеров для уведомления.
+     *
+     * @param  User  $recipient  Получатель уведомления.
      * @return array<string, int|string>
      */
     public function placeholders(User $recipient): array

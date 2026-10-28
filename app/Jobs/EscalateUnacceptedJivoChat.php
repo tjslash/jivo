@@ -147,7 +147,11 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
     }
 
     /**
-     * Снимает назначение с чата, для которого больше нет попыток или кандидатов.
+     * Снимает назначение с чата и фиксирует событие в аудите.
+     *
+     * @param  JivoChat  $chat  Чат, с которого снимается назначение.
+     * @param  AuditLogger  $auditLogger  Логгер аудита.
+     * @param  string  $reason  Причина снятия назначения.
      */
     private function markUnassigned(
         JivoChat $chat,
