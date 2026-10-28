@@ -44,6 +44,8 @@ interface ChatFilters {
 
 const props = defineProps<{
     apiUrl: string;
+    chatSummaryUrlTemplate: string;
+    initialChatId: string;
 }>();
 
 const chats = ref<Chat[]>([]);
@@ -286,6 +288,50 @@ async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
     }
 }
 
+async function loadInitialChat(): Promise<void> {
+    const chatId = Number(props.initialChatId);
+
+    if (
+        !Number.isSafeInteger(chatId) ||
+        chatId < 1 ||
+        !props.chatSummaryUrlTemplate
+    ) {
+        return;
+    }
+
+    const listedChat = chats.value.find((chat) => chat.id === chatId);
+
+    if (listedChat) {
+        selectChat(listedChat);
+
+        return;
+    }
+
+    try {
+        const url = props.chatSummaryUrlTemplate.replace(
+            '__CHAT_ID__',
+            String(chatId),
+        );
+        const response = await fetch(url, {
+            headers: {
+                Accept: 'application/json',
+            },
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                `Не удалось открыть выбранный чат: ${response.status}`,
+            );
+        }
+
+        const payload = (await response.json()) as { data: Chat };
+        chats.value = [payload.data, ...chats.value];
+        selectChat(payload.data);
+    } catch {
+        refreshError.value = true;
+    }
+}
+
 function handleChatFiltersChanged(event: Event): void {
     filters.value = (event as CustomEvent<ChatFilters>).detail;
     void loadChats();
@@ -306,7 +352,7 @@ onMounted(() => {
     });
     window.addEventListener('chat-closed', handleChatClosed);
     window.addEventListener('chat-accepted', handleChatAccepted);
-    void loadChats();
+    void loadChats().then(loadInitialChat);
 });
 
 onUnmounted(() => {

@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $assigned_user_id
  * @property int|null $department_id
  * @property string $channel_id
- * @property string $channel_type
+ * @property string|null $channel_type
  * @property string $url
  * @property string $status
  * @property Carbon|null $accepted_at
