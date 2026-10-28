@@ -302,6 +302,16 @@
         }
     }
 
+    &.system {
+        align-self: center;
+        max-width: min(90%, 520px);
+        padding: 4px 12px;
+        background: transparent;
+        color: colors.$muted;
+        text-align: center;
+        font-size: 12px;
+    }
+
     .attach {
         display: inline-block;
         background: rgba(0, 0, 0, 0.06);

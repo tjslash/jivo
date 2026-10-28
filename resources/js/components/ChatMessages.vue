@@ -22,7 +22,7 @@ interface ChatMessage {
     thumb: string | null;
     latitude: string | null;
     longitude: string | null;
-    direction: 'incoming' | 'outgoing';
+    direction: 'incoming' | 'outgoing' | 'system';
     status?: MessageStatus | null;
     sender_name: string | null;
     timestamp: number;
@@ -484,7 +484,13 @@ onUnmounted(() => {
                 v-for="message in messages"
                 :key="message.id"
                 class="msg"
-                :class="message.direction === 'outgoing' ? 'out' : 'in'"
+                :class="
+                    message.direction === 'system'
+                        ? 'system'
+                        : message.direction === 'outgoing'
+                          ? 'out'
+                          : 'in'
+                "
             >
                 <div v-if="message.sender_name" class="message-sender">
                     {{ message.sender_name }}
@@ -542,7 +548,7 @@ onUnmounted(() => {
                         {{ message.longitude }}</span
                     >
                 </a>
-                <div class="message-time">
+                <div v-if="message.direction !== 'system'" class="message-time">
                     <button
                         v-if="
                             message.direction === 'outgoing' &&

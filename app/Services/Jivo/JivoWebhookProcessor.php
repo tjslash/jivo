@@ -29,6 +29,7 @@ class JivoWebhookProcessor
     public function __construct(
         private readonly DistributionRuleEngine $distributionRuleEngine,
         private readonly AuditLogger $auditLogger,
+        private readonly JivoSystemMessageService $systemMessageService,
     ) {}
 
     /**
@@ -150,6 +151,14 @@ class JivoWebhookProcessor
 
         if ($chat !== null && $chat->status !== 'closed') {
             $chat->update(['status' => 'closed', 'finished_at' => Carbon::now()]);
+            $agent = $payload['agent'] ?? $payload['assigned_agent'] ?? [];
+            $agentName = is_array($agent) && is_string($agent['name'] ?? null)
+                ? $agent['name']
+                : $chat->assignedUser?->name;
+            $this->systemMessageService->create(
+                $chat,
+                sprintf('Сотрудник %s закрыл чат', $agentName ?? 'Неизвестный сотрудник'),
+            );
             $this->auditLogger->record('chat.closed', $chat, [
                 'previous_status' => $previousStatus,
                 'status' => 'closed',

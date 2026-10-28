@@ -1,10 +1,14 @@
 <?php
 
+use App\Enums\JivoMessageDirection;
+use App\Events\JivoMessageCreated;
 use App\Jobs\PersistAuditLog;
 use App\Models\Department;
 use App\Models\JivoChat;
 use App\Models\User;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 
 it('lets the assigned manager accept their chat and stops its escalation state', function (): void {
     $manager = User::factory()->create();
@@ -16,6 +20,8 @@ it('lets the assigned manager accept their chat and stops its escalation state',
         'status' => 'active',
     ]);
     Bus::fake([PersistAuditLog::class]);
+    Event::fake([JivoMessageCreated::class]);
+    Http::preventStrayRequests();
 
     $this->actingAs($manager)
         ->postJson(route('api.v1.chats.accept', $chat))
@@ -24,6 +30,16 @@ it('lets the assigned manager accept their chat and stops its escalation state',
 
     expect($chat->fresh()->status)->toBe('accepted')
         ->and($chat->fresh()->accepted_at)->not->toBeNull();
+
+    $message = $chat->messages()->firstOrFail();
+
+    expect($message->direction)->toBe(JivoMessageDirection::System)
+        ->and($message->text)->toBe('Сотрудник '.$manager->name.' принял чат');
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->is($message),
+    );
 
     Bus::assertDispatched(
         PersistAuditLog::class,

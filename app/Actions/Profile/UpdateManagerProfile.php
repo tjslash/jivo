@@ -118,13 +118,31 @@ class UpdateManagerProfile
     private function syncNotificationChannels(User $user, array $channels, array $channelAddresses): void
     {
         foreach (NotificationChannel::profileCases() as $channel) {
-            NotificationSetting::query()->updateOrCreate(
-                ['user_id' => $user->id, 'channel' => $channel->value],
-                [
-                    'is_active' => in_array($channel->value, $channels, true),
-                    'address' => $channelAddresses[$channel->value] ?? null,
-                ],
-            );
+            $settings = NotificationSetting::query()
+                ->where('user_id', $user->id)
+                ->where('channel', $channel->value)
+                ->orderBy('id')
+                ->get();
+
+            $attributes = [
+                'is_active' => in_array($channel->value, $channels, true),
+                'address' => $channelAddresses[$channel->value] ?? null,
+            ];
+
+            $setting = $settings->shift();
+
+            if ($setting === null) {
+                NotificationSetting::query()->create([
+                    'user_id' => $user->id,
+                    'channel' => $channel->value,
+                    ...$attributes,
+                ]);
+
+                continue;
+            }
+
+            $setting->update($attributes);
+            $settings->each->delete();
         }
     }
 }

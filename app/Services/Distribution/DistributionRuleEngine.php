@@ -11,6 +11,7 @@ use App\Models\DistributionRule;
 use App\Models\JivoChat;
 use App\Models\JivoChatRating;
 use App\Models\User;
+use App\Services\Jivo\JivoSystemMessageService;
 use App\Services\Notifications\JivoChatNotificationDispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
@@ -24,12 +25,13 @@ class DistributionRuleEngine
         private readonly DistributionRuleEvaluator $evaluator,
         private readonly JivoChatNotificationDispatcher $notificationDispatcher,
         private readonly AuditLogger $auditLogger,
+        private readonly JivoSystemMessageService $systemMessageService,
     ) {}
 
     /**
      * Применяет первое подходящее правило и назначает наименее загруженного сотрудника.
      *
-     * @param  JivoChat  $chat  Новый чат, для которого выполняется распределение.
+     * @param  JivoChat  $chat  Чат, для которого выполняется распределение.
      * @param  string  $topic  Текст первого входящего сообщения.
      * @return User|null Назначенный сотрудник либо null, если подходящего правила нет.
      */
@@ -141,12 +143,21 @@ class DistributionRuleEngine
             $meta['escalation_retries'] = 0;
             $meta['assignment_user_ids'] = [$assignee->id];
             $meta['assignment_token'] = $assignmentToken;
+            $wasAssigned = $chat->assigned_user_id !== null;
 
             $chat->update([
                 'department_id' => (int) $targetDepartmentId,
                 'assigned_user_id' => $assignee->id,
                 'meta' => $meta,
             ]);
+            $this->systemMessageService->create(
+                $chat,
+                sprintf(
+                    'Системой %s сотрудник %s',
+                    $wasAssigned ? 'переназначен' : 'назначен',
+                    $assignee->name,
+                ),
+            );
             $this->auditLogger->record('chat.assignment_selected', $chat, [
                 'source' => 'distribution_rule',
                 'distribution_rule_id' => $rule->id,

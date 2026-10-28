@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\JivoMessageDirection;
 use App\Enums\JivoRating;
 use App\Enums\UserStatus;
 use App\Events\JivoAgentInfo;
@@ -270,6 +271,12 @@ it('applies distribution rules to a new webhook chat using its chat and geograph
         ->and($chat->client->city)->toBe('Москва')
         ->and($chat->client->meta['region'])->toBe('Московская область');
 
+    $systemMessage = $chat->messages()
+        ->where('direction', JivoMessageDirection::System->value)
+        ->firstOrFail();
+
+    expect($systemMessage->text)->toBe('Системой назначен сотрудник '.$employee->name);
+
     Event::assertDispatched(
         JivoAgentInfo::class,
         fn (JivoAgentInfo $event): bool => $event->chat->assigned_user_id === $employee->id,
@@ -294,7 +301,7 @@ it('applies distribution rules to a new webhook chat using its chat and geograph
 
     expect($chat->department_id)->toBe($department->id)
         ->and($chat->assigned_user_id)->toBe($employee->id)
-        ->and($chat->messages()->count())->toBe(2);
+        ->and($chat->messages()->count())->toBe(3);
 });
 
 it('allows one Jivo client to have multiple chats', function (): void {
@@ -412,6 +419,37 @@ it('does not store a client rating when the rating value is unsupported', functi
     ]);
 
     expect(JivoChatRating::query()->count())->toBe(0);
+});
+
+it('stores one local system message when Jivo closes a chat', function (): void {
+    $employee = User::factory()->create(['name' => 'Мария Иванова']);
+    $chat = JivoChat::factory()->create([
+        'assigned_user_id' => $employee->id,
+        'status' => 'active',
+    ]);
+    Event::fake([JivoMessageCreated::class]);
+
+    $payload = [
+        'event' => 'CHAT_CLOSED',
+        'chat_id' => $chat->jivo_chat_id,
+        'agent' => ['name' => $employee->name],
+    ];
+
+    $processor = app(JivoWebhookProcessor::class);
+    $processor->handle($payload);
+    $processor->handle($payload);
+
+    $systemMessages = $chat->messages()
+        ->where('direction', JivoMessageDirection::System->value)
+        ->get();
+
+    expect($systemMessages)->toHaveCount(1)
+        ->and($systemMessages->first()->text)->toBe('Сотрудник '.$employee->name.' закрыл чат');
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->text === 'Сотрудник '.$employee->name.' закрыл чат',
+    );
 });
 
 it('does not store a client rating for an unknown Jivo chat', function (): void {

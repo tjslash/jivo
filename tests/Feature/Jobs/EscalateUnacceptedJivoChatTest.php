@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\JivoMessageDirection;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Events\JivoChatListUpdated;
+use App\Events\JivoMessageCreated;
 use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Jobs\PersistAuditLog;
 use App\Logging\AuditLogger;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Notifications\Jivo\SmsNotification;
 use App\Notifications\Jivo\TelegramNotification;
 use App\Services\Distribution\DistributionRuleEngine;
+use App\Services\Jivo\JivoSystemMessageService;
 use App\Services\Notifications\JivoChatNotificationDispatcher;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
@@ -47,11 +50,22 @@ it('schedules the initial acceptance timeout from department settings', function
     ]);
 
     Queue::fake([EscalateUnacceptedJivoChat::class]);
+    Event::fake([JivoMessageCreated::class]);
 
     $assignedManager = app(DistributionRuleEngine::class)->apply($chat, 'Входящее сообщение');
 
     expect($assignedManager?->id)->toBe($manager->id)
         ->and($chat->fresh()->assigned_user_id)->toBe($manager->id);
+
+    $systemMessage = $chat->messages()->firstOrFail();
+
+    expect($systemMessage->direction)->toBe(JivoMessageDirection::System)
+        ->and($systemMessage->text)->toBe('Системой назначен сотрудник '.$manager->name);
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->is($systemMessage),
+    );
 
     Queue::assertPushed(
         EscalateUnacceptedJivoChat::class,
@@ -93,7 +107,7 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
     ]);
 
     Queue::fake([EscalateUnacceptedJivoChat::class]);
-    Event::fake([JivoChatListUpdated::class]);
+    Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
     Notification::fake();
 
     (new EscalateUnacceptedJivoChat($chat->id, $firstManager->id, $assignmentToken))
@@ -101,6 +115,7 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
             app(DistributionRuleEngine::class),
             app(JivoChatNotificationDispatcher::class),
             app(AuditLogger::class),
+            app(JivoSystemMessageService::class)
         );
 
     $chat->refresh();
@@ -110,6 +125,16 @@ it('reassigns an unaccepted chat and starts the next timeout for its department'
         ->and($chat->meta['escalation_retries'])->toBe(1)
         ->and($chat->meta['assignment_user_ids'])->toBe([$firstManager->id, $nextManager->id])
         ->and($chat->meta['assignment_token'])->not->toBe($assignmentToken);
+
+    $systemMessage = $chat->messages()->firstOrFail();
+
+    expect($systemMessage->direction)->toBe(JivoMessageDirection::System)
+        ->and($systemMessage->text)->toBe('Системой переназначен сотрудник '.$nextManager->name);
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->is($systemMessage),
+    );
 
     Queue::assertPushed(
         EscalateUnacceptedJivoChat::class,
@@ -179,6 +204,7 @@ it('unassigns the chat after the configured number of repeated searches', functi
             app(DistributionRuleEngine::class),
             app(JivoChatNotificationDispatcher::class),
             app(AuditLogger::class),
+            app(JivoSystemMessageService::class),
         );
 
     expect($chat->fresh()->assigned_user_id)->toBeNull()
@@ -218,6 +244,7 @@ it('does not reassign a chat that was accepted before its timeout', function ():
             app(DistributionRuleEngine::class),
             app(JivoChatNotificationDispatcher::class),
             app(AuditLogger::class),
+            app(JivoSystemMessageService::class),
         );
 
     expect($chat->fresh()->assigned_user_id)->toBe($manager->id)

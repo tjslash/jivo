@@ -2,6 +2,7 @@
 
 namespace App\Services\Jivo;
 
+use App\Actions\Profile\UpdateManagerProfile;
 use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
@@ -10,6 +11,7 @@ use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
+use App\Models\User;
 use App\Services\Distribution\DistributionRuleEngine;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -25,14 +27,16 @@ class JivoChatProcessor
     public function __construct(
         private readonly DistributionRuleEngine $distributionRuleEngine,
         private readonly AuditLogger $auditLogger,
+        private readonly JivoSystemMessageService $systemMessageService,
     ) {}
 
     /**
      * Закрывает чат через Bot API Jivo и обновляет его локальное состояние.
      *
      * @param  JivoChat  $chat  Закрываемый чат.
+     * @param  User  $user  Сотрудник, закрывающий чат.
      */
-    public function close(JivoChat $chat): void
+    public function close(JivoChat $chat, User $user): void
     {
         $meta = $chat->meta ?? [];
         if ($chat->status === 'closed' && ($meta['init_rate_sent'] ?? false)) {
@@ -67,6 +71,7 @@ class JivoChatProcessor
                 'finished_at' => now(),
                 'meta' => $meta,
             ]);
+            $this->systemMessageService->create($chat, sprintf('Сотрудник %s закрыл чат', $user->name));
 
             broadcast(new JivoChatListUpdated($chat->id));
         }
@@ -298,9 +303,18 @@ class JivoChatProcessor
     public function sendAgentInfo(JivoChat $chat): void
     {
         $client = $chat->client;
+        $agent = $chat->assignedUser;
 
         if ($client === null) {
             throw new RuntimeException('У чата отсутствует связанный клиент Jivo.');
+        }
+
+        if ($agent === null) {
+            Log::channel('jivo')->warning('Jivo agent info skipped because the chat has no assigned manager', [
+                'chat_id' => $chat->id,
+            ]);
+
+            return;
         }
 
         $payload = [
@@ -309,9 +323,9 @@ class JivoChatProcessor
             'chat_id' => (string) $chat->jivo_chat_id,
             'agents_online' => true,
             'agent' => [
-                'display_name' => 'Артем',
-                'title' => 'Менеджер по продажам',
-                'avatar_url' => 'https://static.goodgame.ru/files/logotypes/cp_10052_mMWa_cup.jpg',
+                'display_name' => $agent->name,
+                'title' => $agent->position,
+                'avatar_url' => UpdateManagerProfile::avatarUrl($agent),
             ],
             'event' => 'AGENT_INFO',
         ];
