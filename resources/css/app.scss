@@ -80,11 +80,26 @@ h2 {
     }
 }
 
+@media (max-width: 1100px) {
+    .chat-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .chat-filter-search {
+        grid-column: 1 / -1;
+    }
+}
+
 @media (max-width: 600px) {
     .content {
         padding: 14px;
     }
     .topbar {
         padding: 10px 14px;
+    }
+    .chat-filters {
+        grid-template-columns: 1fr;
+    }
+    .chat-filter-search {
+        grid-column: auto;
     }
 }

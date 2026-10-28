@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\JivoChatStatus;
 use App\Events\JivoChatListUpdated;
+use App\Http\Requests\Api\V1\ChatListRequest;
 use App\Http\Requests\Jivo\CloseJivoChatRequest;
 use App\Http\Requests\Jivo\RequestJivoChatRatingRequest;
 use App\Logging\AuditLogger;
@@ -33,16 +35,34 @@ class ChatController extends Controller
     /**
      * Возвращает последние чаты вместе с данными клиентов.
      *
-     * @param  Request  $request  HTTP-запрос.
+     * @param  ChatListRequest  $request  Проверенный запрос списка чатов.
      */
-    public function index(Request $request): JsonResponse
+    public function index(ChatListRequest $request): JsonResponse
     {
         $user = $request->user();
 
         abort_unless($user instanceof User, 401);
 
+        $validated = $request->validated();
+        $filters = [
+            'status' => $validated['status'] ?? '',
+            'channel' => $validated['channel'] ?? '',
+            'period' => $validated['period'] ?? '',
+            'search' => $validated['search'] ?? '',
+        ];
+        $chats = $this->chatService->getLatestChats(
+            $user,
+            $filters,
+            (int) ($validated['page'] ?? 1),
+        );
+
         return response()->json([
-            'data' => $this->chatService->getLatestChats($user),
+            'data' => $chats->items(),
+            'meta' => [
+                'current_page' => $chats->currentPage(),
+                'per_page' => $chats->perPage(),
+                'has_more' => $chats->hasMorePages(),
+            ],
         ]);
     }
 
@@ -79,12 +99,12 @@ class ChatController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($chat->id);
 
-            if ($lockedChat->status !== 'active' || $lockedChat->assigned_user_id !== $user->id) {
+            if ($lockedChat->status !== JivoChatStatus::Active->value || $lockedChat->assigned_user_id !== $user->id) {
                 return false;
             }
 
             $lockedChat->update([
-                'status' => 'accepted',
+                'status' => JivoChatStatus::Accepted->value,
                 'accepted_at' => now(),
             ]);
 
@@ -98,7 +118,7 @@ class ChatController extends Controller
         }
 
         $auditLogger->record('chat.accepted', $chat, [
-            'status' => 'accepted',
+            'status' => JivoChatStatus::Accepted->value,
             'accepted_at' => now()->toIso8601String(),
         ], $user, $chat->department_id);
         $systemMessageService->create($chat, sprintf('Сотрудник %s принял чат', $user->name));
@@ -124,14 +144,14 @@ class ChatController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        $wasClosed = $chat->status === 'closed';
+        $wasClosed = $chat->status === JivoChatStatus::Closed->value;
         $previousStatus = $chat->status;
         $processor->close($chat, $user);
 
-        if (! $wasClosed && $chat->fresh()->status === 'closed') {
+        if (! $wasClosed && $chat->fresh()->status === JivoChatStatus::Closed->value) {
             $auditLogger->record('chat.closed', $chat, [
                 'previous_status' => $previousStatus,
-                'status' => 'closed',
+                'status' => JivoChatStatus::Closed->value,
             ], $request->user(), $chat->department_id);
         }
 

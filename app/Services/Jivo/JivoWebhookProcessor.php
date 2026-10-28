@@ -3,6 +3,7 @@
 namespace App\Services\Jivo;
 
 use App\Enums\JivoAttachment;
+use App\Enums\JivoChatStatus;
 use App\Enums\JivoMessageStatus;
 use App\Enums\JivoRating;
 use App\Enums\JivoWebhookEvent;
@@ -149,8 +150,11 @@ class JivoWebhookProcessor
         $chat = JivoChat::firstWhere('jivo_chat_id', $payload['chat_id'] ?? null);
         $previousStatus = $chat?->status;
 
-        if ($chat !== null && $chat->status !== 'closed') {
-            $chat->update(['status' => 'closed', 'finished_at' => Carbon::now()]);
+        if ($chat !== null && $chat->status !== JivoChatStatus::Closed->value) {
+            $chat->update([
+                'status' => JivoChatStatus::Closed->value,
+                'finished_at' => Carbon::now(),
+            ]);
             $agent = $payload['agent'] ?? $payload['assigned_agent'] ?? [];
             $agentName = is_array($agent) && is_string($agent['name'] ?? null)
                 ? $agent['name']
@@ -161,7 +165,7 @@ class JivoWebhookProcessor
             );
             $this->auditLogger->record('chat.closed', $chat, [
                 'previous_status' => $previousStatus,
-                'status' => 'closed',
+                'status' => JivoChatStatus::Closed->value,
                 'source' => 'jivo',
             ], departmentId: $chat->department_id);
         }
@@ -354,7 +358,7 @@ class JivoWebhookProcessor
             'channel_id' => $channel['id'] ?? null,
             'channel_type' => $channel['type'] ?? null,
             'url' => $sender['url'] ?? null,
-            'status' => 'active',
+            'status' => JivoChatStatus::Active->value,
             'accepted_at' => Carbon::now(),
             'meta' => [],
         ];

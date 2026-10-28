@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\JivoChatStatus;
 use App\Enums\NotificationTemplateSubject;
 use App\Events\JivoChatListUpdated;
 use App\Logging\AuditLogger;
@@ -47,7 +48,7 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
 
             if (
                 $chat === null
-                || $chat->status !== 'active'
+                || $chat->status !== JivoChatStatus::Active->value
                 || $chat->assigned_user_id !== $this->assignedUserId
                 || ($chat->meta['assignment_token'] ?? null) !== $this->assignmentToken
             ) {
@@ -164,7 +165,7 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
 
         $chat->update([
             'assigned_user_id' => null,
-            'status' => 'offline',
+            'status' => JivoChatStatus::Offline->value,
             'meta' => $meta,
         ]);
         $auditLogger->record('chat.unassigned', $chat, [

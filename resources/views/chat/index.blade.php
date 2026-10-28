@@ -5,32 +5,7 @@
         <h1>Чаты</h1>
         <div class="sub">Ваши диалоги с клиентами</div>
 
-        <div class="filters">
-            <select aria-label="Фильтр по статусу" disabled>
-                <option>Все статусы</option>
-                <option>Новые</option>
-                <option>В работе</option>
-                <option>Переданные</option>
-                <option>Закрытые</option>
-            </select>
-            <select aria-label="Фильтр по каналу" disabled>
-                <option>Все каналы</option>
-                <option>Авито</option>
-                <option>Дром.ру</option>
-                <option>Сайт</option>
-            </select>
-            <select aria-label="Фильтр по периоду" disabled>
-                <option>За сегодня</option>
-                <option>За неделю</option>
-                <option>За месяц</option>
-            </select>
-            <input
-                type="text"
-                placeholder="Поиск по имени или телефону"
-                aria-label="Поиск по имени или телефону"
-                disabled
-            />
-        </div>
+        <div id="chat-filters-app"></div>
 
         <div class="chat-wrap">
             <div class="panel chat-list">

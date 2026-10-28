@@ -4,7 +4,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 interface Chat {
     id: number;
     jivo_chat_id: number;
-    status: string;
+    status: 'active' | 'accepted' | 'offline' | 'closed' | 'finished';
+    status_title: string;
+    last_message_at: string | null;
     assigned_user_id: number | null;
     can_accept: boolean;
     rating_pending?: boolean;
@@ -14,6 +16,9 @@ interface Chat {
     } | null;
     url: string | null;
     channel_type: string | null;
+    assigned_user: {
+        name: string;
+    } | null;
     client: {
         name: string | null;
         description: string | null;
@@ -21,46 +26,57 @@ interface Chat {
     } | null;
 }
 
+interface ChatListResponse {
+    data: Chat[];
+    meta: {
+        current_page: number;
+        has_more: boolean;
+        per_page: number;
+    };
+}
+
+interface ChatFilters {
+    status: string;
+    channel: string;
+    period: string;
+    search: string;
+}
+
 const props = defineProps<{
     apiUrl: string;
 }>();
 
 const chats = ref<Chat[]>([]);
-const search = ref('');
+const filters = ref<ChatFilters>({
+    status: '',
+    channel: '',
+    period: 'all',
+    search: '',
+});
 const selectedChatId = ref<number | null>(null);
 const loading = ref(true);
+const loadingMore = ref(false);
+const hasMore = ref(false);
 const error = ref(false);
 const refreshError = ref(false);
+const currentPage = ref(1);
 let chatListRequest = 0;
 let echoClient: typeof import('../echo').default | null = null;
 let componentIsMounted = false;
 const chatListChannel = 'jivo-chats';
 
-const filteredChats = computed(() => {
-    const query = search.value.trim().toLowerCase();
-
-    if (!query) {
-        return chats.value;
-    }
-
-    return chats.value.filter((chat) => {
-        const name = chat.client?.name ?? '';
-        const url = chat.url ?? '';
-        const externalId = String(chat.jivo_chat_id);
-
-        return `${name} ${url} ${externalId}`.toLowerCase().includes(query);
-    });
-});
-
 const onlineChats = computed(() =>
-    filteredChats.value.filter((chat) =>
-        ['accepted', 'active'].includes(chat.status),
+    chats.value.filter(
+        (chat) => chat.status === 'accepted' || chat.status === 'active',
     ),
 );
 
 const offlineChats = computed(() =>
-    filteredChats.value.filter((chat) =>
-        ['closed', 'offline'].includes(chat.status),
+    chats.value.filter(
+        (chat) =>
+            chat.status === 'closed' ||
+            chat.status === 'finished' ||
+            chat.status === 'offline',
     ),
 );
 
@@ -87,6 +103,51 @@ function chatChannelType(chat: Chat): string {
     }
 }
 
+function chatStatusClass(chat: Chat): string {
+    switch (chat.status) {
+        case 'active':
+            return 's-new';
+        case 'accepted':
+            return 's-active';
+        case 'offline':
+            return 's-transferred';
+        case 'closed':
+        case 'finished':
+            return 's-closed';
+    }
+}
+
+function formatLastMessageAt(timestamp: string): string {
+    const messageDate = new Date(timestamp);
+    const elapsedMinutes = Math.floor(
+        (Date.now() - messageDate.getTime()) / 60_000,
+    );
+
+    if (elapsedMinutes < 1) {
+        return 'Только что';
+    }
+
+    if (elapsedMinutes < 60) {
+        return `${elapsedMinutes} мин назад`;
+    }
+
+    const elapsedHours = Math.floor(elapsedMinutes / 60);
+    if (elapsedHours < 24) {
+        return `${elapsedHours} ч назад`;
+    }
+
+    const elapsedDays = Math.floor(elapsedHours / 24);
+    if (elapsedDays < 2) {
+        return '1 д назад';
+    }
+
+    return new Intl.DateTimeFormat('ru-RU').format(messageDate);
+}
+
+function formatLastMessageTitle(timestamp: string): string {
+    return new Date(timestamp).toLocaleString('ru-RU');
+}
+
 function chatInitials(chat: Chat): string {
     const name = chatName(chat);
     const words = name.trim().split(/\s+/);
@@ -106,7 +167,12 @@ function handleChatClosed(event: Event): void {
 
     chats.value = chats.value.map((chat) =>
         chat.id === chatId
-            ? { ...chat, status: 'closed', rating_pending: false }
+            ? {
+                  ...chat,
+                  status: 'closed',
+                  status_title: 'Закрыт',
+                  rating_pending: false,
+              }
             : chat,
     );
 }
@@ -116,35 +182,79 @@ function handleChatAccepted(event: Event): void {
 
     chats.value = chats.value.map((chat) =>
         chat.id === chatId
-            ? { ...chat, status: 'accepted', can_accept: false }
+            ? {
+                  ...chat,
+                  status: 'accepted',
+                  status_title: 'В работе',
+                  can_accept: false,
+              }
             : chat,
     );
 }
 
-async function loadChats(): Promise<void> {
+async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
     const requestId = ++chatListRequest;
+    const pages = reset
+        ? Array.from({ length: pagesToLoad }, (_, index) => index + 1)
+        : [currentPage.value + 1];
 
-    if (chats.value.length === 0) {
+    if (reset) {
+        loadingMore.value = false;
         loading.value = true;
+    } else {
+        loadingMore.value = true;
     }
 
     error.value = false;
     refreshError.value = false;
 
     try {
-        const response = await fetch(props.apiUrl, {
-            headers: {
-                Accept: 'application/json',
-            },
-        });
+        const payloads = await Promise.all(
+            pages.map(async (page) => {
+                const url = new URL(props.apiUrl, window.location.origin);
+                url.searchParams.set('page', String(page));
 
-        if (!response.ok) {
-            throw new Error(`Не удалось загрузить чаты: ${response.status}`);
-        }
+                if (filters.value.status) {
+                    url.searchParams.set('status', filters.value.status);
+                }
 
-        const payload = (await response.json()) as { data?: Chat[] };
+                if (filters.value.channel) {
+                    url.searchParams.set('channel', filters.value.channel);
+                }
+
+                if (filters.value.period) {
+                    url.searchParams.set('period', filters.value.period);
+                }
+
+                if (filters.value.search) {
+                    url.searchParams.set('search', filters.value.search);
+                }
+
+                const response = await fetch(url, {
+                    headers: {
+                        Accept: 'application/json',
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(
+                        `Не удалось загрузить чаты: ${response.status}`,
+                    );
+                }
+
+                return (await response.json()) as ChatListResponse;
+            }),
+        );
+
         if (requestId === chatListRequest) {
-            chats.value = payload.data ?? [];
+            const loadedChats = payloads.flatMap((payload) => payload.data);
+            chats.value = reset
+                ? loadedChats
+                : [...chats.value, ...loadedChats];
+            currentPage.value =
+                payloads.at(-1)?.meta.current_page ?? currentPage.value;
+            hasMore.value = payloads.at(-1)?.meta.has_more ?? false;
+
             const selectedChat = chats.value.find(
                 (chat) => chat.id === selectedChatId.value,
             );
@@ -171,12 +281,19 @@ async function loadChats(): Promise<void> {
     } finally {
         if (requestId === chatListRequest) {
             loading.value = false;
+            loadingMore.value = false;
         }
     }
 }
 
+function handleChatFiltersChanged(event: Event): void {
+    filters.value = (event as CustomEvent<ChatFilters>).detail;
+    void loadChats();
+}
+
 onMounted(() => {
     componentIsMounted = true;
+    window.addEventListener('chat-filters-changed', handleChatFiltersChanged);
     void import('../echo').then(({ default: echo }) => {
         if (!componentIsMounted) {
             return;
@@ -184,7 +301,7 @@ onMounted(() => {
 
         echoClient = echo;
         echoClient.channel(chatListChannel).listen('.chat.updated', () => {
-            void loadChats();
+            void loadChats(true, Math.max(currentPage.value, 1));
         });
     });
     window.addEventListener('chat-closed', handleChatClosed);
@@ -194,6 +311,11 @@ onMounted(() => {
 
 onUnmounted(() => {
     componentIsMounted = false;
+    chatListRequest++;
+    window.removeEventListener(
+        'chat-filters-changed',
+        handleChatFiltersChanged,
+    );
     window.removeEventListener('chat-closed', handleChatClosed);
     window.removeEventListener('chat-accepted', handleChatAccepted);
 
@@ -205,22 +327,13 @@ onUnmounted(() => {
 
 <template>
     <div class="chat-sidebar-content">
-        <form class="chat-search" @submit.prevent>
-            <div class="chat-search-input">
-                <input
-                    v-model="search"
-                    class="form-control"
-                    placeholder="Поиск чатов..."
-                    type="search"
-                />
-                <span aria-hidden="true">
-                    <i class="fa fa-fw fa-search"></i>
-                </span>
-            </div>
-        </form>
         <div v-if="refreshError" class="text-danger px-3 py-2">
             Не удалось обновить список чатов.
-            <button class="btn btn-link p-0" type="button" @click="loadChats">
+            <button
+                class="btn btn-link p-0"
+                type="button"
+                @click="() => loadChats()"
+            >
                 Повторить
             </button>
         </div>
@@ -234,13 +347,13 @@ onUnmounted(() => {
                 <button
                     class="btn btn-link p-0"
                     type="button"
-                    @click="loadChats"
+                    @click="() => loadChats()"
                 >
                     Повторить
                 </button>
             </div>
             <div v-else-if="onlineChats.length === 0" class="chat-empty">
-                Нет активных чатов.
+                Нет чатов по выбранным фильтрам.
             </div>
             <ul v-else class="chat-items">
                 <li v-for="chat in onlineChats" :key="chat.id">
@@ -256,11 +369,26 @@ onUnmounted(() => {
                         </div>
                         <div class="info">
                             <div class="name">
-                                <span class="status-dot s-active"></span>
+                                <span
+                                    class="status-dot"
+                                    :class="chatStatusClass(chat)"
+                                    :title="chat.status_title"
+                                    :aria-label="chat.status_title"
+                                ></span>
                                 {{ chatName(chat) }}
                             </div>
                             <div class="meta">
-                                {{ chatChannelType(chat) }}
+                                {{ chatChannelType(chat) }} •
+                                {{ chat.assigned_user?.name ?? 'Не назначен' }}
+                            </div>
+                            <div
+                                v-if="chat.last_message_at"
+                                class="chat-last-message"
+                                :title="
+                                    formatLastMessageTitle(chat.last_message_at)
+                                "
+                            >
+                                {{ formatLastMessageAt(chat.last_message_at) }}
                             </div>
                         </div>
                     </button>
@@ -274,7 +402,7 @@ onUnmounted(() => {
                 v-if="!loading && !error && offlineChats.length === 0"
                 class="chat-empty"
             >
-                Нет завершённых чатов.
+                Нет чатов по выбранным фильтрам.
             </div>
             <ul v-else-if="!loading && !error" class="chat-items">
                 <li v-for="chat in offlineChats" :key="chat.id">
@@ -290,16 +418,41 @@ onUnmounted(() => {
                         </div>
                         <div class="info">
                             <div class="name">
-                                <span class="status-dot s-closed"></span>
+                                <span
+                                    class="status-dot"
+                                    :class="chatStatusClass(chat)"
+                                    :title="chat.status_title"
+                                    :aria-label="chat.status_title"
+                                ></span>
                                 {{ chatName(chat) }}
                             </div>
                             <div class="meta">
-                                {{ chatChannelType(chat) }}
+                                {{ chatChannelType(chat) }} •
+                                {{ chat.assigned_user?.name ?? 'Не назначен' }}
+                            </div>
+                            <div
+                                v-if="chat.last_message_at"
+                                class="chat-last-message"
+                                :title="
+                                    formatLastMessageTitle(chat.last_message_at)
+                                "
+                            >
+                                {{ formatLastMessageAt(chat.last_message_at) }}
                             </div>
                         </div>
                     </button>
                 </li>
             </ul>
         </section>
+        <div v-if="hasMore" class="chat-load-more">
+            <button
+                class="btn"
+                type="button"
+                :disabled="loadingMore"
+                @click="loadChats(false)"
+            >
+                {{ loadingMore ? 'Загрузка...' : 'Показать еще' }}
+            </button>
+        </div>
     </div>
 </template>
