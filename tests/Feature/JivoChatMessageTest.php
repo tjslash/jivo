@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\JivoMessageDirection;
 use App\Enums\JivoMessageStatus;
 use App\Enums\JivoRating;
 use App\Events\JivoChatListUpdated;
@@ -138,6 +139,61 @@ it('stores an incoming Chat API message with external IDs and local foreign keys
         JivoChatListUpdated::class,
         fn (JivoChatListUpdated $event): bool => $event->chatId === $chat->id,
     );
+});
+
+it('sends the assigned manager profile to Jivo as agent information', function (): void {
+    app()->detectEnvironment(static fn (): string => 'production');
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 200),
+    ]);
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-agent-info',
+    ]);
+    $manager = User::factory()->create([
+        'name' => 'Мария Иванова',
+        'position' => 'Старший менеджер',
+        'avatar' => 'https://example.com/manager-avatar.jpg',
+    ]);
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 47,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'assigned_user_id' => $manager->id,
+        'status' => 'accepted',
+    ]);
+
+    app(JivoChatProcessor::class)->sendAgentInfo($chat);
+
+    Http::assertSent(fn (HttpRequest $request): bool => $request->data()['event'] === 'AGENT_INFO'
+        && $request->data()['agent'] === [
+            'display_name' => 'Мария Иванова',
+            'title' => 'Старший менеджер',
+            'avatar_url' => 'https://example.com/manager-avatar.jpg',
+        ]);
+});
+
+it('does not send agent information when a chat has no assigned manager', function (): void {
+    app()->detectEnvironment(static fn (): string => 'production');
+    Http::preventStrayRequests();
+    Http::fake([
+        'bot.jivosite.com/*' => Http::response([], 200),
+    ]);
+
+    $client = JivoClient::create([
+        'jivo_client_id' => 'client-without-agent',
+    ]);
+    $chat = JivoChat::create([
+        'jivo_chat_id' => 48,
+        'jivo_client_id' => $client->jivo_client_id,
+        'client_id' => $client->id,
+        'status' => 'active',
+    ]);
+
+    app(JivoChatProcessor::class)->sendAgentInfo($chat);
+
+    Http::assertNothingSent();
 });
 
 it('returns ok and dispatches an event for an outgoing Jivo message', function (): void {
@@ -340,14 +396,15 @@ it('closes a chat through Jivo and allows retrying after a rejected request', fu
             ->push([], 200)
             ->push([], 200),
     ]);
-    Event::fake([JivoChatListUpdated::class]);
+    Event::fake([JivoChatListUpdated::class, JivoMessageCreated::class]);
 
     $this->postJson("/api/v1/chats/{$chat->id}/close")
         ->assertStatus(502)
         ->assertJsonPath('message', 'Jivo не подтвердил закрытие чата. Повторите попытку.');
 
     expect($chat->fresh()->status)->toBe('active')
-        ->and($chat->fresh()->finished_at)->toBeNull();
+        ->and($chat->fresh()->finished_at)->toBeNull()
+        ->and($chat->messages()->count())->toBe(0);
 
     $this->postJson("/api/v1/chats/{$chat->id}/close")
         ->assertOk()
@@ -357,6 +414,16 @@ it('closes a chat through Jivo and allows retrying after a rejected request', fu
         ->and($chat->fresh()->finished_at)->not->toBeNull()
         ->and($chat->fresh()->meta['close_event_sent'])->toBeTrue()
         ->and($chat->fresh()->meta['init_rate_sent'])->toBeTrue();
+
+    $systemMessage = $chat->messages()->firstOrFail();
+
+    expect($systemMessage->direction)->toBe(JivoMessageDirection::System)
+        ->and($systemMessage->text)->toBe('Сотрудник '.$administrator->name.' закрыл чат');
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->is($systemMessage),
+    );
 
     Http::assertSentCount(3);
     Http::assertSent(fn (HttpRequest $request): bool => $request->data()['event'] === 'CLOSE_CHAT'
@@ -398,13 +465,15 @@ it('retries a failed rating request without sending close again', function (): v
         ->assertJsonPath('message', 'Jivo не подтвердил запрос оценки. Повторите попытку.');
 
     expect($chat->fresh()->status)->toBe('closed')
-        ->and($chat->fresh()->meta['init_rate_sent'])->toBeFalse();
+        ->and($chat->fresh()->meta['init_rate_sent'])->toBeFalse()
+        ->and($chat->messages()->count())->toBe(1);
 
     $this->postJson("/api/v1/chats/{$chat->id}/close")
         ->assertOk()
         ->assertJson(['result' => 'ok']);
 
     expect($chat->fresh()->meta['init_rate_sent'])->toBeTrue();
+    expect($chat->messages()->count())->toBe(1);
 
     Http::assertSentCount(3);
     $events = Http::recorded()->map(fn (array $record): string => $record[0]->data()['event'])->all();
@@ -430,14 +499,27 @@ it('sends INIT_RATE to Jivo when a rating is requested manually', function (): v
     Http::fake([
         'bot.jivosite.com/*' => Http::sequence()->push([], 422)->push([], 200),
     ]);
+    Event::fake([JivoMessageCreated::class]);
 
     $this->postJson("/api/v1/chats/{$chat->id}/rating-request")
         ->assertStatus(502)
         ->assertJsonPath('message', 'Jivo не подтвердил запрос оценки. Повторите попытку.');
 
+    expect($chat->messages()->count())->toBe(0);
+
     $this->postJson("/api/v1/chats/{$chat->id}/rating-request")
         ->assertOk()
         ->assertJson(['result' => 'ok']);
+
+    $systemMessage = $chat->messages()->firstOrFail();
+
+    expect($systemMessage->direction)->toBe(JivoMessageDirection::System)
+        ->and($systemMessage->text)->toBe('Сотрудник '.$administrator->name.' запросил оценку');
+
+    Event::assertDispatched(
+        JivoMessageCreated::class,
+        fn (JivoMessageCreated $event): bool => $event->message->is($systemMessage),
+    );
 
     Http::assertSentCount(2);
     Http::assertSent(fn (HttpRequest $request): bool => $request->data()['event'] === 'INIT_RATE'

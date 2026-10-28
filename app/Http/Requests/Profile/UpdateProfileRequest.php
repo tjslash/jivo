@@ -62,10 +62,10 @@ class UpdateProfileRequest extends FormRequest
             'channels' => ['array'],
             'channels.*' => ['string', 'distinct', Rule::enum(NotificationChannel::class)],
             'channel_addresses' => ['array'],
-            'channel_addresses.sms' => ['string', 'max:32', Rule::requiredIf(in_array(NotificationChannel::Sms->value, $enabledChannels, true))],
-            'channel_addresses.telegram' => ['string', 'max:255', Rule::requiredIf(in_array(NotificationChannel::Telegram->value, $enabledChannels, true))],
-            'channel_addresses.max' => ['string', 'max:255', Rule::requiredIf(in_array(NotificationChannel::Max->value, $enabledChannels, true))],
-            'channel_addresses.email' => ['string', 'email', 'max:255', Rule::requiredIf(in_array(NotificationChannel::Email->value, $enabledChannels, true))],
+            'channel_addresses.sms' => ['nullable', 'string', 'max:32', Rule::requiredIf(in_array(NotificationChannel::Sms->value, $enabledChannels, true))],
+            'channel_addresses.telegram' => ['nullable', 'string', 'max:255', Rule::requiredIf(in_array(NotificationChannel::Telegram->value, $enabledChannels, true))],
+            'channel_addresses.max' => ['nullable', 'string', 'max:255', Rule::requiredIf(in_array(NotificationChannel::Max->value, $enabledChannels, true))],
+            'channel_addresses.email' => ['nullable', 'string', 'email', 'max:255', Rule::requiredIf(in_array(NotificationChannel::Email->value, $enabledChannels, true))],
         ];
     }
 }

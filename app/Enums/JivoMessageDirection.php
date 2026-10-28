@@ -13,4 +13,9 @@ enum JivoMessageDirection: string
      * Исходящее
      */
     case Outgoing = 'outgoing';
+
+    /**
+     * Системное
+     */
+    case System = 'system';
 }

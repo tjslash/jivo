@@ -7,6 +7,7 @@ use App\Events\JivoChatListUpdated;
 use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Services\Distribution\DistributionRuleEngine;
+use App\Services\Jivo\JivoSystemMessageService;
 use App\Services\Notifications\JivoChatNotificationDispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -32,11 +33,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
         DistributionRuleEngine $distributionRuleEngine,
         JivoChatNotificationDispatcher $notificationDispatcher,
         AuditLogger $auditLogger,
+        JivoSystemMessageService $systemMessageService,
     ): void {
         $chat = DB::transaction(function () use (
             $distributionRuleEngine,
             $notificationDispatcher,
             $auditLogger,
+            $systemMessageService,
         ): ?JivoChat {
             $chat = JivoChat::query()
                 ->lockForUpdate()
@@ -110,6 +113,10 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
                 'assigned_user_id' => $nextManager->id,
                 'meta' => $meta,
             ]);
+            $systemMessageService->create(
+                $chat,
+                sprintf('Системой переназначен сотрудник %s', $nextManager->name),
+            );
             $auditLogger->record('chat.reassigned', $chat, [
                 'previous_user_id' => $previousManagerId,
                 'new_user_id' => $nextManager->id,

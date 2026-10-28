@@ -200,3 +200,37 @@ it('не показывает профиль неавторизованному 
     $this->get(route('profile.index'))->assertRedirect();
     $this->getJson(route('profile.data'))->assertUnauthorized();
 });
+
+it('отключает канал и очищает адрес, даже если для канала есть дубликаты настроек', function (): void {
+    Queue::fake([PersistAuditLog::class]);
+
+    $manager = User::factory()->create();
+    $manager->assignRole(AccessControl::MANAGER);
+    NotificationSetting::factory()->for($manager)->create([
+        'channel' => NotificationChannel::Telegram,
+        'address' => '1949926739',
+        'is_active' => true,
+    ]);
+    NotificationSetting::factory()->for($manager)->create([
+        'channel' => NotificationChannel::Telegram,
+        'address' => '555',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($manager)
+        ->patch(route('profile.update'), [
+            'name' => $manager->name,
+            'email' => $manager->email,
+            'status' => 'available',
+            'channels' => ['email'],
+            'channel_addresses' => [
+                'telegram' => '',
+                'email' => 'petrov@example.com',
+            ],
+        ])
+        ->assertOk()
+        ->assertJsonPath('profile.channels.telegram.is_active', false)
+        ->assertJsonPath('profile.channels.telegram.address', null);
+
+    expect($manager->notificationSettings()->where('channel', NotificationChannel::Telegram)->count())->toBe(1);
+});

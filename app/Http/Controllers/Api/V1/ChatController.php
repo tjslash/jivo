@@ -10,6 +10,7 @@ use App\Models\JivoChat;
 use App\Models\User;
 use App\Services\Jivo\JivoChatProcessor;
 use App\Services\Jivo\JivoChatService;
+use App\Services\Jivo\JivoSystemMessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -63,8 +64,12 @@ class ChatController extends Controller
      * @param  Request  $request  HTTP-запрос менеджера.
      * @param  JivoChat  $chat  Принимаемый чат.
      */
-    public function accept(Request $request, JivoChat $chat, AuditLogger $auditLogger): JsonResponse
-    {
+    public function accept(
+        Request $request,
+        JivoChat $chat,
+        AuditLogger $auditLogger,
+        JivoSystemMessageService $systemMessageService,
+    ): JsonResponse {
         $user = $request->user();
 
         abort_unless($user instanceof User, 401);
@@ -96,6 +101,7 @@ class ChatController extends Controller
             'status' => 'accepted',
             'accepted_at' => now()->toIso8601String(),
         ], $user, $chat->department_id);
+        $systemMessageService->create($chat, sprintf('Сотрудник %s принял чат', $user->name));
 
         broadcast(new JivoChatListUpdated($chat->id));
 
@@ -115,9 +121,12 @@ class ChatController extends Controller
         JivoChatProcessor $processor,
         AuditLogger $auditLogger,
     ): JsonResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
         $wasClosed = $chat->status === 'closed';
         $previousStatus = $chat->status;
-        $processor->close($chat);
+        $processor->close($chat, $user);
 
         if (! $wasClosed && $chat->fresh()->status === 'closed') {
             $auditLogger->record('chat.closed', $chat, [
@@ -142,8 +151,13 @@ class ChatController extends Controller
         RequestJivoChatRatingRequest $request,
         JivoChat $chat,
         JivoChatProcessor $processor,
+        JivoSystemMessageService $systemMessageService,
     ): JsonResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
         $processor->requestRating($chat);
+        $systemMessageService->create($chat, sprintf('Сотрудник %s запросил оценку', $user->name));
 
         return response()->json([
             'result' => 'ok',
