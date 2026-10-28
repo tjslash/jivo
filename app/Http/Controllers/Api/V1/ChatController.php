@@ -67,6 +67,22 @@ class ChatController extends Controller
     }
 
     /**
+     * Возвращает данные активного чата для прямого открытия из дашборда.
+     *
+     * @param  Request  $request  HTTP-запрос пользователя.
+     * @param  JivoChat  $chat  Открываемый чат.
+     */
+    public function activeSummary(Request $request, JivoChat $chat): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return response()->json([
+            'data' => $this->chatService->getActiveChatSummary($user, $chat),
+        ]);
+    }
+
+    /**
      * Возвращает сообщения указанного чата.
      *
      * @param  JivoChat  $chat  Чат, сообщения которого запрашиваются.

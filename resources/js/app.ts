@@ -15,9 +15,25 @@ import Departments from './components/settings/Departments.vue';
 import DistributionRules from './components/settings/DistributionRules.vue';
 import NotificationTemplates from './components/settings/NotificationTemplates.vue';
 import BrowserPushListener from './components/BrowserPushListener.vue';
+import Dashboard from './components/Dashboard.vue';
 import Profile from './components/Profile.vue';
 
 if (typeof document !== 'undefined') {
+    const dashboard = document.querySelector<HTMLElement>('#dashboard-app');
+
+    if (
+        dashboard?.dataset.apiUrl &&
+        dashboard.dataset.statusUrlTemplate &&
+        dashboard.dataset.chatUrl
+    ) {
+        createApp(Dashboard, {
+            apiUrl: dashboard.dataset.apiUrl,
+            statusUrlTemplate: dashboard.dataset.statusUrlTemplate,
+            chatUrl: dashboard.dataset.chatUrl,
+            csrfToken: dashboard.dataset.csrfToken ?? '',
+        }).mount(dashboard);
+    }
+
     const browserPush =
         document.querySelector<HTMLElement>('#browser-push-app');
 
@@ -32,6 +48,9 @@ if (typeof document !== 'undefined') {
     if (sidebar?.dataset.apiUrl) {
         createApp(ChatSidebar, {
             apiUrl: sidebar.dataset.apiUrl,
+            chatSummaryUrlTemplate:
+                sidebar.dataset.chatSummaryUrlTemplate ?? '',
+            initialChatId: sidebar.dataset.initialChatId ?? '',
         }).mount(sidebar);
     }
 

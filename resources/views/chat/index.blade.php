@@ -12,6 +12,8 @@
                 <div
                     id="chat-sidebar-app"
                     data-api-url="{{ route('api.v1.chats.index') }}"
+                    data-chat-summary-url-template="{{ route('api.v1.chats.active-summary', ['chat' => '__CHAT_ID__']) }}"
+                    data-initial-chat-id="{{ request()->query('chat_id', '') }}"
                 ></div>
             </div>
 

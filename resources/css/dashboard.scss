@@ -7,6 +7,105 @@
     margin-bottom: 8px;
 }
 
+.dashboard-new-chat-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+
+    div {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    span {
+        color: colors.$muted;
+        font-size: 11px;
+    }
+
+    strong {
+        font-size: 18px;
+    }
+}
+
+.dashboard-panel {
+    margin-top: 16px;
+}
+
+.dashboard-table-wrap {
+    overflow-x: auto;
+}
+
+.dashboard-table {
+    min-width: 700px;
+}
+
+.dashboard-empty,
+.dashboard-loading {
+    padding: 18px;
+    color: colors.$muted;
+    text-align: center;
+}
+
+.dashboard-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border: 1px solid colors.$danger;
+    border-radius: 8px;
+    color: colors.$danger;
+    background: colors.$panel;
+}
+
+.dashboard-manager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid colors.$border;
+
+    &:last-of-type {
+        border-bottom: none;
+    }
+}
+
+.dashboard-manager-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.dashboard-status-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    .opt {
+        border: 1px solid colors.$border;
+        border-radius: 20px;
+        padding: 5px 10px;
+        color: colors.$text;
+        background: colors.$panel;
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+
+        &:disabled {
+            cursor: wait;
+            opacity: 0.65;
+        }
+    }
+}
+
+.dashboard-status-note {
+    margin: 12px 0 0;
+    font-size: 12px;
+}
+
 .card {
     background: colors.$panel;
     border: 1px solid colors.$border;
@@ -120,6 +219,18 @@ tr {
     &.red {
         background: #fee2e2;
         color: #b91c1c;
+    }
+}
+
+@media (max-width: 700px) {
+    .dashboard-manager {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-error {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
 

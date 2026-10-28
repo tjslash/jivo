@@ -1,14 +1,24 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ChatController;
+use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\DashboardManagerStatusController;
 use App\Http\Controllers\Api\V1\JivoController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('dashboard', [DashboardController::class, 'index'])
+            ->middleware('can:viewAny,App\Models\JivoChat')
+            ->name('api.v1.dashboard.index');
+        Route::patch('dashboard/managers/{user}/status', [DashboardManagerStatusController::class, 'update'])
+            ->name('api.v1.dashboard.managers.status');
         Route::get('chats', [ChatController::class, 'index'])
             ->middleware('can:viewAny,App\Models\JivoChat')
             ->name('api.v1.chats.index');
+        Route::get('chats/{chat}/active-summary', [ChatController::class, 'activeSummary'])
+            ->middleware('can:view,chat')
+            ->name('api.v1.chats.active-summary');
         Route::get('chats/{chat}/messages', [ChatController::class, 'messages'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.messages');

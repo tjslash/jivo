@@ -165,6 +165,69 @@ class JivoChatService
     }
 
     /**
+     * Возвращает краткие данные активного чата для открытия из дашборда.
+     *
+     * @param  User  $user  Пользователь, для которого возвращаются данные чата.
+     * @param  JivoChat  $chat  Активный чат, для которого возвращаются данные.
+     * @return array{
+     *      id: int,
+     *      jivo_chat_id: int,
+     *      assigned_user_id: int|null,
+     *      can_accept: bool,
+     *      status: string,
+     *      status_title: string,
+     *      last_message_at: string|null,
+     *      url: string|null,
+     *      channel_type: string|null,
+     *      rating: null,
+     *      client: array{name: string, description: string, has_contacts: bool}|null,
+     *      assigned_user: array{name: string}|null
+     * }
+     */
+    public function getActiveChatSummary(User $user, JivoChat $chat): array
+    {
+        $chat = $this->chatPolicy->scopeFor($user, JivoChat::query())
+            ->whereKey($chat->getKey())
+            ->whereIn('status', [
+                JivoChatStatus::Active->value,
+                JivoChatStatus::Accepted->value,
+            ])
+            ->with('client:id,name,description,has_contacts')
+            ->with('assignedUser:id,name')
+            ->withMax('messages', 'timestamp')
+            ->firstOrFail();
+        $messageTimestamp = $chat->getAttribute('messages_max_timestamp');
+
+        return [
+            'id' => $chat->id,
+            'jivo_chat_id' => $chat->jivo_chat_id,
+            'assigned_user_id' => $chat->assigned_user_id,
+            'can_accept' => $chat->status === JivoChatStatus::Active->value
+                && $chat->assigned_user_id === $user->id,
+            'status' => $chat->status,
+            'status_title' => JivoChatStatus::from($chat->status)
+                ->title($chat->assigned_user_id),
+            'last_message_at' => $messageTimestamp === null
+                ? null
+                : Carbon::createFromTimestamp(
+                    (int) $messageTimestamp,
+                    config('app.timezone'),
+                )->toIso8601String(),
+            'url' => $chat->url,
+            'channel_type' => $chat->channel_type,
+            'rating' => null,
+            'client' => $chat->client === null ? null : [
+                'name' => $chat->client->name,
+                'description' => $chat->client->description,
+                'has_contacts' => $chat->client->has_contacts,
+            ],
+            'assigned_user' => $chat->assignedUser === null ? null : [
+                'name' => $chat->assignedUser->name,
+            ],
+        ];
+    }
+
+    /**
      * Возвращает сообщения выбранного чата в хронологическом порядке.
      *
      * @param  JivoChat  $chat  Выбранный чат.
