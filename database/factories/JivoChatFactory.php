@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\JivoChatStatus;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -34,10 +35,10 @@ class JivoChatFactory extends Factory
             ]),
             'url' => fake()->url(),
             'status' => fake()->randomElement([
-                'active',
-                'accepted',
-                'closed',
-                'offline',
+                JivoChatStatus::Active->value,
+                JivoChatStatus::Accepted->value,
+                JivoChatStatus::Closed->value,
+                JivoChatStatus::Offline->value,
             ]),
             'accepted_at' => now(),
             'finished_at' => null,

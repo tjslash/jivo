@@ -3,6 +3,7 @@
 namespace App\Services\Jivo;
 
 use App\Actions\Profile\UpdateManagerProfile;
+use App\Enums\JivoChatStatus;
 use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
@@ -39,7 +40,7 @@ class JivoChatProcessor
     public function close(JivoChat $chat, User $user): void
     {
         $meta = $chat->meta ?? [];
-        if ($chat->status === 'closed' && ($meta['init_rate_sent'] ?? false)) {
+        if ($chat->status === JivoChatStatus::Closed->value && ($meta['init_rate_sent'] ?? false)) {
             return;
         }
 
@@ -67,7 +68,7 @@ class JivoChatProcessor
             $meta['init_rate_sent'] = false;
 
             $chat->update([
-                'status' => 'closed',
+                'status' => JivoChatStatus::Closed->value,
                 'finished_at' => now(),
                 'meta' => $meta,
             ]);
@@ -225,7 +226,7 @@ class JivoChatProcessor
                 'channel_id' => $channelId,
                 'channel_type' => $channelType,
                 'url' => $sender['url'] ?? null,
-                'status' => 'active',
+                'status' => JivoChatStatus::Active->value,
                 'accepted_at' => now(),
                 'meta' => ['public_id' => $publicId],
             ],

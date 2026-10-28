@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\ChatListPeriod;
+use App\Enums\JivoChatStatus;
 use Carbon\Carbon;
 use Database\Factories\JivoChatFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -97,5 +100,84 @@ class JivoChat extends Model
     public function ratings(): HasMany
     {
         return $this->hasMany(JivoChatRating::class, 'jivo_chat_id', 'jivo_chat_id');
+    }
+
+    /**
+     * Ограничивает список чатов переданными фильтрами.
+     *
+     * @param  Builder<JivoChat>  $query  Построитель запроса чатов.
+     * @param  array{status?: string, channel?: string, period?: string, search?: string}  $filters  Фильтры списка.
+     * @return Builder<JivoChat> Запрос с применёнными фильтрами.
+     */
+    public function scopeFilterForList(Builder $query, array $filters): Builder
+    {
+        $status = JivoChatStatus::tryFrom($filters['status'] ?? '');
+
+        if ($status !== null) {
+            $query->where('status', $status->value);
+        }
+
+        if (isset($filters['channel']) && $filters['channel'] !== '') {
+            $query->where('channel_type', $filters['channel']);
+        }
+
+        $query->forPeriod(
+            ChatListPeriod::tryFrom($filters['period'] ?? '') ?? ChatListPeriod::All,
+        );
+
+        $search = trim($filters['search'] ?? '');
+
+        if ($search !== '') {
+            $escapedSearch = str_replace(
+                ['\\', '%', '_'],
+                ['\\\\', '\\%', '\\_'],
+                $search,
+            );
+            $pattern = '%'.$escapedSearch.'%';
+
+            $query->where(function (Builder $query) use ($pattern): void {
+                $query->whereHas('client', function (Builder $clientQuery) use ($pattern): void {
+                    $clientQuery
+                        ->where('name', 'like', $pattern)
+                        ->orWhere('phone', 'like', $pattern);
+                })->orWhereHas('messages', function (Builder $messageQuery) use ($pattern): void {
+                    $messageQuery->where('text', 'like', $pattern);
+                });
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Ограничивает выборку чатов выбранным периодом.
+     *
+     * @param  Builder<JivoChat>  $query  Построитель запроса чатов.
+     * @param  ChatListPeriod  $period  Период выборки.
+     * @return Builder<JivoChat> Запрос с ограничением по периоду.
+     */
+    public function scopeForPeriod(Builder $query, ChatListPeriod $period): Builder
+    {
+        $today = now()->startOfDay();
+
+        match ($period) {
+            ChatListPeriod::Today => $query->whereBetween('created_at', [
+                $today,
+                $today->copy()->endOfDay(),
+            ]),
+            ChatListPeriod::Yesterday => $query->whereBetween('created_at', [
+                $today->copy()->subDay(),
+                $today->copy()->subDay()->endOfDay(),
+            ]),
+            ChatListPeriod::ThreeDays => $query->where('created_at', '>=', $today->copy()->subDays(2)),
+            ChatListPeriod::Week => $query->where('created_at', '>=', $today->copy()->subDays(6)),
+            ChatListPeriod::Month => $query->where('created_at', '>=', $today->copy()->subMonth()),
+            ChatListPeriod::ThreeMonths => $query->where('created_at', '>=', $today->copy()->subMonths(3)),
+            ChatListPeriod::SixMonths => $query->where('created_at', '>=', $today->copy()->subMonths(6)),
+            ChatListPeriod::Year => $query->where('created_at', '>=', $today->copy()->subYear()),
+            ChatListPeriod::All => null,
+        };
+
+        return $query;
     }
 }

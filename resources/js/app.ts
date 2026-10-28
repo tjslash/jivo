@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import ChatMessages from './components/ChatMessages.vue';
 import ChatSidebar from './components/ChatSidebar.vue';
+import ChatFilters from './components/ChatFilters.vue';
 import ChatComposer from './components/ChatComposer.vue';
 import ChatAcceptButton from './components/ChatAcceptButton.vue';
 import ChatCloseButton from './components/ChatCloseButton.vue';
@@ -32,6 +33,13 @@ if (typeof document !== 'undefined') {
         createApp(ChatSidebar, {
             apiUrl: sidebar.dataset.apiUrl,
         }).mount(sidebar);
+    }
+
+    const chatFilters =
+        document.querySelector<HTMLElement>('#chat-filters-app');
+
+    if (chatFilters) {
+        createApp(ChatFilters).mount(chatFilters);
     }
 
     const composer = document.querySelector<HTMLElement>('#chat-composer-app');

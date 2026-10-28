@@ -2,6 +2,7 @@
 
 namespace App\Services\Distribution;
 
+use App\Enums\JivoChatStatus;
 use App\Enums\NotificationTemplateSubject;
 use App\Enums\UserStatus;
 use App\Jobs\EscalateUnacceptedJivoChat;
@@ -91,7 +92,10 @@ class DistributionRuleEngine
                 ->when($targetUserId !== null, fn (Builder $query) => $query->whereKey($targetUserId))
                 ->withCount([
                     'assignedChats as active_chats_count' => fn (Builder $query) => $query
-                        ->whereIn('status', ['active', 'accepted']),
+                        ->whereIn('status', [
+                            JivoChatStatus::Active->value,
+                            JivoChatStatus::Accepted->value,
+                        ]),
                 ])
                 ->orderBy('id')
                 ->get();
@@ -218,7 +222,10 @@ class DistributionRuleEngine
             ->whereNotIn('id', $excludedUserIds)
             ->withCount([
                 'assignedChats as active_chats_count' => fn (Builder $query) => $query
-                    ->whereIn('status', ['active', 'accepted']),
+                    ->whereIn('status', [
+                        JivoChatStatus::Active->value,
+                        JivoChatStatus::Accepted->value,
+                    ]),
             ])
             ->orderBy('id')
             ->get();

@@ -2,13 +2,16 @@
 
 namespace App\Services\Jivo;
 
+use App\Enums\JivoChatStatus;
 use App\Enums\JivoMessageDirection;
 use App\Enums\JivoMessageStatus;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
 use App\Models\User;
 use App\Policies\ChatPolicy;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,13 +27,17 @@ class JivoChatService
      * Возвращает последние чаты вместе с краткими данными клиентов.
      *
      * @param  User  $user  Пользователь, от имени которого выполняется запрос.
-     * @return Collection<int, array{
+     * @param  array{status: string, channel: string, period: string, search: string}  $filters  Фильтры списка.
+     * @param  int  $page  Номер страницы.
+     * @return Paginator<int, array{
      *      id: int,
      *      jivo_chat_id: int,
      *      assigned_user_id: int|null,
      *      can_accept: bool,
      *      department_id: int|null,
      *      status: string,
+     *      status_title: string,
+     *      last_message_at: string|null,
      *      url: string,
      *      channel_id: string,
      *      channel_type: string,
@@ -46,12 +53,14 @@ class JivoChatService
      *          name: string,
      *          description: string,
      *          has_contacts: bool
-     *      }|null
-     * }> Список разрешённых чатов.
+     *      }|null,
+     *      assigned_user: array{name: string}|null
+     * }> Страница списка разрешённых чатов.
      */
-    public function getLatestChats(User $user): Collection
+    public function getLatestChats(User $user, array $filters, int $page = 1): Paginator
     {
         return $this->chatPolicy->scopeFor($user, JivoChat::query())
+            ->filterForList($filters)
             ->select([
                 'id',
                 'jivo_chat_id',
@@ -69,6 +78,8 @@ class JivoChatService
                 'meta',
             ])
             ->with('client:id,name,description,has_contacts')
+            ->with('assignedUser:id,name')
+            ->withMax('messages', 'timestamp')
             ->with([
                 'ratings' => fn (HasMany $query) => $query
                     ->select(['id', 'jivo_chat_id', 'rating', 'comment', 'created_at'])
@@ -77,10 +88,10 @@ class JivoChatService
             ])
             ->latest('updated_at')
             ->latest('id')
-            ->limit(100)
-            ->get()
-            ->map(function (JivoChat $chat) use ($user): array {
+            ->simplePaginate(20, ['*'], 'page', $page)
+            ->through(function (JivoChat $chat) use ($user): array {
                 $latestRating = $chat->ratings->first();
+                $messageTimestamp = $chat->getAttribute('messages_max_timestamp');
 
                 /** @var array{
                  *      id: int,
@@ -89,6 +100,8 @@ class JivoChatService
                  *      can_accept: bool,
                  *      department_id: int|null,
                  *      status: string,
+                 *      status_title: string,
+                 *      last_message_at: string|null,
                  *      url: string,
                  *      channel_id: string,
                  *      channel_type: string,
@@ -97,14 +110,15 @@ class JivoChatService
                  *      updated_at: string|null,
                  *      rating_pending: bool,
                  *      rating: array{value: string, comment: string|null}|null,
-                 *      client: array{name: string, description: string, has_contacts: bool}|null
+                 *      client: array{name: string, description: string, has_contacts: bool}|null,
+                 *      assigned_user: array{name: string}|null
                  * } $data
                  */
                 $data = [
                     'id' => $chat->id,
                     'jivo_chat_id' => $chat->jivo_chat_id,
                     'assigned_user_id' => $chat->assigned_user_id,
-                    'can_accept' => $chat->status === 'active'
+                    'can_accept' => $chat->status === JivoChatStatus::Active->value
                         && $chat->assigned_user_id === $user->id,
                     'department_id' => $chat->department_id,
                     'status' => $chat->status,
@@ -114,10 +128,22 @@ class JivoChatService
                     'accepted_at' => $chat->accepted_at?->toIso8601String(),
                     'finished_at' => $chat->finished_at?->toIso8601String(),
                     'updated_at' => $chat->updated_at?->toIso8601String(),
-                    'rating_pending' => $chat->status === 'closed'
+                    'status_title' => JivoChatStatus::tryFrom($chat->status)
+                        ?->title($chat->assigned_user_id)
+                        ?? $chat->status,
+                    'last_message_at' => $messageTimestamp === null
+                        ? null
+                        : Carbon::createFromTimestamp(
+                            (int) $messageTimestamp,
+                            config('app.timezone'),
+                        )->toIso8601String(),
+                    'rating_pending' => $chat->status === JivoChatStatus::Closed->value
                         && ($chat->meta['close_event_sent'] ?? false)
                         && ! ($chat->meta['init_rate_sent'] ?? false),
-                    'rating' => in_array($chat->status, ['closed', 'finished'], true)
+                    'rating' => in_array($chat->status, [
+                        JivoChatStatus::Closed->value,
+                        JivoChatStatus::Finished->value,
+                    ], true)
                         && $latestRating !== null
                         ? [
                             'value' => (string) $latestRating->rating->value,
@@ -128,6 +154,9 @@ class JivoChatService
                         'name' => $chat->client->name,
                         'description' => $chat->client->description,
                         'has_contacts' => $chat->client->has_contacts,
+                    ],
+                    'assigned_user' => $chat->assignedUser === null ? null : [
+                        'name' => $chat->assignedUser->name,
                     ],
                 ];
 
