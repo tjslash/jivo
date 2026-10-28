@@ -9,9 +9,9 @@ use App\Models\NotificationSetting;
 use App\Models\User;
 use App\Notifications\Jivo\EmailNotification;
 use App\Notifications\Jivo\MaxNotification;
+use App\Notifications\Jivo\PushNotification;
 use App\Notifications\Jivo\SmsNotification;
 use App\Notifications\Jivo\TelegramNotification;
-use LogicException;
 
 class JivoChatNotificationDispatcher
 {
@@ -39,7 +39,7 @@ class JivoChatNotificationDispatcher
                 NotificationChannel::Telegram => new TelegramNotification($chat->id, $subject),
                 NotificationChannel::Max => new MaxNotification($chat->id, $subject),
                 NotificationChannel::Email => new EmailNotification($chat->id, $subject),
-                NotificationChannel::Push => throw new LogicException('Push-оповещения пока не поддерживаются.'),
+                NotificationChannel::Push => new PushNotification($chat->id, $subject),
             };
 
             $recipient->notify($notification->afterCommit());

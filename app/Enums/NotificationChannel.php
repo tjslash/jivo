@@ -41,6 +41,7 @@ enum NotificationChannel: string
             self::Sms,
             self::Max,
             self::Email,
+            self::Push,
         ];
     }
 }

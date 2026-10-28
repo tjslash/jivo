@@ -13,9 +13,19 @@ import AccessUsers from './components/access/AccessUsers.vue';
 import Departments from './components/settings/Departments.vue';
 import DistributionRules from './components/settings/DistributionRules.vue';
 import NotificationTemplates from './components/settings/NotificationTemplates.vue';
+import BrowserPushListener from './components/BrowserPushListener.vue';
 import Profile from './components/Profile.vue';
 
 if (typeof document !== 'undefined') {
+    const browserPush =
+        document.querySelector<HTMLElement>('#browser-push-app');
+
+    if (browserPush?.dataset.userId) {
+        createApp(BrowserPushListener, {
+            userId: browserPush.dataset.userId,
+        }).mount(browserPush);
+    }
+
     const sidebar = document.querySelector<HTMLElement>('#chat-sidebar-app');
 
     if (sidebar?.dataset.apiUrl) {
