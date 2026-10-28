@@ -8,6 +8,15 @@ use RuntimeException;
 
 class SmsNotifier implements Notifier
 {
+    /**
+     * Отправляет уведомление по SMS.
+     *
+     * @param  string  $recipient  Номер телефона получателя.
+     * @param  string  $subject  Заголовок уведомления (не используется в SMS).
+     * @param  string  $message  Текст уведомления.
+     *
+     * @throws RuntimeException Если произошла ошибка при отправке.
+     */
     public function send(string $recipient, string $subject, string $message): void
     {
         $apiKey = config('services.sms.api_key');

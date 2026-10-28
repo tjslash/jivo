@@ -15,6 +15,13 @@ use App\Notifications\Jivo\TelegramNotification;
 
 class JivoChatNotificationDispatcher
 {
+    /**
+     * Отправляет уведомление пользователю о событии в JivoChat.
+     *
+     * @param  User  $recipient  Получатель уведомления.
+     * @param  JivoChat  $chat  Чат Jivo.
+     * @param  NotificationTemplateSubject  $subject  Тема уведомления.
+     */
     public function send(
         User $recipient,
         JivoChat $chat,

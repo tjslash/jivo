@@ -14,6 +14,8 @@ class PushNotifier implements Notifier
      * @param  string  $recipient  Идентификатор пользователя-получателя.
      * @param  string  $subject  Заголовок оповещения.
      * @param  string  $message  Текст оповещения.
+     *
+     * @throws InvalidArgumentException Если идентификатор пользователя некорректен.
      */
     public function send(string $recipient, string $subject, string $message): void
     {

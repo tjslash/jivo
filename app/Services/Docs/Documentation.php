@@ -28,6 +28,7 @@ class Documentation
             ['slug' => 'notifications', 'title' => 'Уведомления о событиях', 'path' => 'docs/pages/notifications.md'],
             ['slug' => 'audit-log', 'title' => 'Журнал действий', 'path' => 'docs/pages/audit-log.md'],
             ['slug' => 'code-quality', 'title' => 'Качество кода и тестирование', 'path' => 'docs/pages/code-quality.md'],
+            ['slug' => 'changelog', 'title' => 'История изменений', 'path' => 'docs/pages/changelog.md'],
         ];
     }
 
@@ -161,6 +162,7 @@ class Documentation
      *
      * @param  string  $path  Адрес из ссылки Markdown.
      * @param  string  $sourcePath  Путь к исходному файлу относительно корня репозитория.
+     * @return string Путь к файлу относительно корня репозитория.
      */
     private function resolveRepositoryPath(string $path, string $sourcePath): string
     {
@@ -173,6 +175,9 @@ class Documentation
 
     /**
      * Нормализует путь, разрешая сегменты `.` и `..`.
+     *
+     * @param  string  $path  Путь к файлу для нормализации.
+     * @return string Нормализованный путь.
      */
     private function normalizePath(string $path): string
     {

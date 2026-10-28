@@ -17,7 +17,11 @@ class AuditLogger
     /**
      * Передаёт событие в специальный канал аудита.
      *
+     * @param  string  $action  Действие, которое нужно зафиксировать.
+     * @param  Model|null  $entity  Сущность, к которой относится действие.
      * @param  array<string, mixed>  $payload  Дополнительные сведения о действии.
+     * @param  User|null  $actor  Пользователь, совершивший действие.
+     * @param  int|null  $departmentId  Идентификатор отдела, к которому относится действие.
      */
     public function record(
         string $action,
