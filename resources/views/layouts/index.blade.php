@@ -17,6 +17,9 @@
                 </div>
             </div>
         </div>
+        @auth
+            <div id="browser-push-app" data-user-id="{{ auth()->id() }}"></div>
+        @endauth
         @vite([
             'resources/css/app.scss',
             'resources/js/app.ts',

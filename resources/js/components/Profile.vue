@@ -32,6 +32,7 @@ interface ChannelOption extends ToggleOption {
     addressLabel: string;
     addressPlaceholder: string;
     inputType: string;
+    hasAddress: boolean;
 }
 
 const props = defineProps<{ csrfToken: string }>();
@@ -67,6 +68,7 @@ const channelOptions: ChannelOption[] = [
         addressLabel: 'Telegram ID или @username',
         addressPlaceholder: 'Например, 123456789',
         inputType: 'text',
+        hasAddress: true,
     },
     {
         value: 'sms',
@@ -74,6 +76,7 @@ const channelOptions: ChannelOption[] = [
         addressLabel: 'Номер телефона для SMS',
         addressPlaceholder: '+7 900 000-00-00',
         inputType: 'tel',
+        hasAddress: true,
     },
     {
         value: 'max',
@@ -81,6 +84,7 @@ const channelOptions: ChannelOption[] = [
         addressLabel: 'Идентификатор пользователя MAX',
         addressPlaceholder: 'Например, 987654',
         inputType: 'text',
+        hasAddress: true,
     },
     {
         value: 'email',
@@ -88,6 +92,15 @@ const channelOptions: ChannelOption[] = [
         addressLabel: 'Адрес электронной почты',
         addressPlaceholder: 'name@example.com',
         inputType: 'email',
+        hasAddress: true,
+    },
+    {
+        value: 'push',
+        label: 'Push в браузер',
+        addressLabel: '',
+        addressPlaceholder: '',
+        inputType: 'text',
+        hasAddress: false,
     },
 ];
 
@@ -145,6 +158,14 @@ function toggleChannel(value: string): void {
 
     if (index === -1) {
         channels.value.push(value);
+
+        if (
+            value === 'push' &&
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'default'
+        ) {
+            void Notification.requestPermission();
+        }
     } else {
         channels.value.splice(index, 1);
     }
@@ -340,7 +361,10 @@ onMounted(load);
                                 </div>
                                 <div class="profile-channel-row">
                                     <label
-                                        v-if="channels.includes(option.value)"
+                                        v-if="
+                                            option.hasAddress &&
+                                            channels.includes(option.value)
+                                        "
                                     >
                                         <input
                                             v-model="

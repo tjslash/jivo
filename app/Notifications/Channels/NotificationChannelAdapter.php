@@ -55,11 +55,7 @@ abstract class NotificationChannelAdapter
             return;
         }
 
-        $recipient = $setting->getAttribute('address');
-
-        if (! is_string($recipient) || trim($recipient) === '') {
-            throw new RuntimeException('Для активного канала оповещений не задан адрес получателя.');
-        }
+        $recipient = $this->recipientAddress($notifiable, $setting);
 
         $this->notifierManager
             ->forChannel($this->channel())
@@ -68,5 +64,19 @@ abstract class NotificationChannelAdapter
                 $notification->templateSubject->value,
                 $this->renderer->render($template, $notification->placeholders($notifiable)),
             );
+    }
+
+    /**
+     * Возвращает адрес получателя для драйвера канала.
+     */
+    protected function recipientAddress(User $user, NotificationSetting $setting): string
+    {
+        $address = $setting->getAttribute('address');
+
+        if (! is_string($address) || trim($address) === '') {
+            throw new RuntimeException('Для активного канала оповещений не задан адрес получателя.');
+        }
+
+        return $address;
     }
 }

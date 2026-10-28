@@ -2,16 +2,19 @@
 
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationTemplateSubject;
+use App\Events\BrowserPushNotificationSent;
 use App\Models\JivoChat;
 use App\Models\NotificationSetting;
 use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Notifications\Channels\EmailNotificationChannel;
 use App\Notifications\Channels\MaxNotificationChannel;
+use App\Notifications\Channels\PushNotificationChannel;
 use App\Notifications\Channels\SmsNotificationChannel;
 use App\Notifications\Channels\TelegramNotificationChannel;
 use App\Notifications\Jivo\EmailNotification;
 use App\Notifications\Jivo\MaxNotification;
+use App\Notifications\Jivo\PushNotification;
 use App\Notifications\Jivo\SmsNotification;
 use App\Notifications\Jivo\TelegramNotification;
 use App\Services\Notifications\Drivers\EmailNotifier;
@@ -19,6 +22,7 @@ use App\Services\Notifications\Drivers\MaxNotifier;
 use App\Services\Notifications\Drivers\SmsNotifier;
 use App\Services\Notifications\Drivers\TelegramNotifier;
 use App\Services\Notifications\JivoChatNotificationDispatcher;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Mockery;
 
@@ -68,10 +72,11 @@ it('renders and delivers a chat notification through the manager configured chan
     Notification::sendNow($manager, $notification);
 })->with('configured notification channels');
 
-it('does not route chat notifications to the not-yet-supported push channel', function (): void {
+it('routes chat notifications to the push channel without an address', function (): void {
     $manager = User::factory()->create();
     NotificationSetting::factory()->for($manager)->create([
         'channel' => NotificationChannel::Push,
+        'address' => null,
         'is_active' => true,
     ]);
     $chat = JivoChat::factory()->create();
@@ -83,7 +88,38 @@ it('does not route chat notifications to the not-yet-supported push channel', fu
         NotificationTemplateSubject::NewChat,
     );
 
-    Notification::assertNothingSent();
+    Notification::assertSentTo(
+        $manager,
+        PushNotification::class,
+        fn (PushNotification $notification): bool => $notification->via($manager) === [PushNotificationChannel::class],
+    );
+});
+
+it('broadcasts a rendered push to the private channel of the manager', function (): void {
+    $manager = User::factory()->create();
+    NotificationSetting::factory()->for($manager)->create([
+        'channel' => NotificationChannel::Push,
+        'address' => null,
+        'is_active' => true,
+    ]);
+    $chat = JivoChat::factory()->create();
+    $chat->client()->update(['name' => 'Клиент']);
+    NotificationTemplate::factory()->create([
+        'channel' => NotificationChannel::Push,
+        'subject' => NotificationTemplateSubject::NewChat,
+        'body' => 'Новый диалог от {client_name}.',
+    ]);
+    Event::fake([BrowserPushNotificationSent::class]);
+
+    Notification::sendNow($manager, new PushNotification($chat->id, NotificationTemplateSubject::NewChat));
+
+    Event::assertDispatched(
+        BrowserPushNotificationSent::class,
+        fn (BrowserPushNotificationSent $event): bool => $event->userId === $manager->id
+            && $event->title === NotificationTemplateSubject::NewChat->value
+            && $event->message === 'Новый диалог от Клиент.'
+            && $event->broadcastOn()[0]->name === 'private-App.Models.User.'.$manager->id,
+    );
 });
 
 it('dispatches separate notifications for each active manager channel only', function (): void {

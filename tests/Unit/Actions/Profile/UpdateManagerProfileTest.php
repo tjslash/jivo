@@ -106,7 +106,7 @@ it('синхронизирует каналы оповещений и их ид�
         ->get()
         ->keyBy(fn (NotificationSetting $setting): string => $setting->channel->value);
 
-    expect($settings)->toHaveCount(4)
+    expect($settings)->toHaveCount(5)
         ->and($settings['sms']->is_active)->toBeTrue()
         ->and($settings['sms']->address)->toBe('+7 900 111-22-33')
         ->and($settings['email']->is_active)->toBeTrue()
@@ -115,5 +115,6 @@ it('синхронизирует каналы оповещений и их ид�
         ->and($settings['telegram']->address)->toBe('111222333')
         ->and($settings['max']->is_active)->toBeFalse()
         ->and($settings['max']->address)->toBeNull()
+        ->and($settings['push']->is_active)->toBeFalse()
         ->and($user->fresh()->status)->toBe(UserStatus::Pause);
 });

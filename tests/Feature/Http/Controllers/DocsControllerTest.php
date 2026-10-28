@@ -22,7 +22,7 @@ it('renders documentation about event notifications and the action journal', fun
         ->assertOk()
         ->assertSee('Напоминание о неотвеченном чате')
         ->assertSee('{client_name}')
-        ->assertSee('Push-уведомления пока не поддерживаются');
+        ->assertSee('Push в браузер');
 
     $this->get(route('docs.show', ['slug' => 'audit-log']))
         ->assertOk()
