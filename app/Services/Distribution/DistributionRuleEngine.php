@@ -21,6 +21,15 @@ use InvalidArgumentException;
 
 class DistributionRuleEngine
 {
+    /**
+     * Конструктор движка правил распределения.
+     *
+     * @param  DistributionRuleParser  $parser  Парсер условий правил.
+     * @param  DistributionRuleEvaluator  $evaluator  Оценщик условий правил.
+     * @param  JivoChatNotificationDispatcher  $notificationDispatcher  Диспетчер уведомлений для чатов Jivo.
+     * @param  AuditLogger  $auditLogger  Логгер аудита действий.
+     * @param  JivoSystemMessageService  $systemMessageService  Сервис системных сообщений Jivo.
+     */
     public function __construct(
         private readonly DistributionRuleParser $parser,
         private readonly DistributionRuleEvaluator $evaluator,

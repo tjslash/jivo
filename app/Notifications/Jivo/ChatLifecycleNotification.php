@@ -13,6 +13,12 @@ abstract class ChatLifecycleNotification extends Notification implements ShouldQ
 {
     use Queueable;
 
+    /**
+     * Создаёт уведомление о жизненном цикле чата.
+     *
+     * @param  int  $chatId  Идентификатор чата.
+     * @param  NotificationTemplateSubject  $templateSubject  Тема шаблона уведомления.
+     */
     public function __construct(
         public int $chatId,
         public NotificationTemplateSubject $templateSubject,

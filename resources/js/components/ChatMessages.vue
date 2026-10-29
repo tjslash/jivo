@@ -98,6 +98,23 @@ function handleChatSelected(event: Event): void {
     void loadMessages(chat.id, true);
 }
 
+function handleChatDeselected(): void {
+    messagesRequest++;
+    selectedChatId.value = null;
+    selectedChatRating.value = null;
+    messages.value = [];
+    loading.value = false;
+    error.value = '';
+    typing.value = false;
+    messageUnfinished.value = null;
+
+    if (echoClient && subscribedChannel !== null) {
+        echoClient.leave(subscribedChannel);
+    }
+
+    subscribedChannel = null;
+}
+
 function handleChatRatingUpdated(event: Event): void {
     const detail = (
         event as CustomEvent<{ chatId: number; rating: ChatRating | null }>
@@ -422,6 +439,7 @@ onMounted(() => {
     });
 
     window.addEventListener('chat-selected', handleChatSelected);
+    window.addEventListener('chat-deselected', handleChatDeselected);
     window.addEventListener('chat-rating-updated', handleChatRatingUpdated);
     window.addEventListener('chat-message-sending', handleMessageSending);
     window.addEventListener('chat-message-sent', handleMessageSent);
@@ -436,6 +454,7 @@ onMounted(() => {
 onUnmounted(() => {
     componentIsMounted = false;
     window.removeEventListener('chat-selected', handleChatSelected);
+    window.removeEventListener('chat-deselected', handleChatDeselected);
     window.removeEventListener('chat-rating-updated', handleChatRatingUpdated);
     window.removeEventListener('chat-message-sending', handleMessageSending);
     window.removeEventListener('chat-message-sent', handleMessageSent);

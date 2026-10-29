@@ -15,6 +15,9 @@ class PushNotificationChannel extends NotificationChannelAdapter
 
     /**
      * Push адресуется самому пользователю, отдельный адрес не нужен.
+     *
+     * @param  User  $user  Пользователь, которому отправляется уведомление.
+     * @param  NotificationSetting  $setting  Настройка уведомлений для пользователя.
      */
     protected function recipientAddress(User $user, NotificationSetting $setting): string
     {

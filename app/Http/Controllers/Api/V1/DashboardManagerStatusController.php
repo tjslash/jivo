@@ -12,6 +12,10 @@ class DashboardManagerStatusController extends Controller
 {
     /**
      * Изменяет статус доступности менеджера с учётом его отдела и прав.
+     *
+     * @param  UpdateDashboardManagerStatusRequest  $request  Запрос с новой информацией о статусе менеджера.
+     * @param  User  $user  Менеджер, статус которого изменяется.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений статуса.
      */
     public function update(
         UpdateDashboardManagerStatusRequest $request,

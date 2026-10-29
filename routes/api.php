@@ -26,6 +26,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('chats/{chat}/accept', [ChatController::class, 'accept'])
             ->middleware('can:accept,chat')
             ->name('api.v1.chats.accept');
+        Route::get('chats/{chat}/transfer-options', [ChatController::class, 'transferOptions'])
+            ->middleware('can:transfer,chat')
+            ->name('api.v1.chats.transfer-options');
+        Route::post('chats/{chat}/transfer', [ChatController::class, 'transfer'])
+            ->middleware('can:transfer,chat')
+            ->name('api.v1.chats.transfer');
         Route::post('chats/{chat}/close', [ChatController::class, 'close'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.close');

@@ -17,6 +17,8 @@ class JivoAgentInfo
 
     /**
      * Создаёт событие
+     *
+     * @param  JivoChat  $chat  Чат, к которому относится агент.
      */
     public function __construct(
         public JivoChat $chat

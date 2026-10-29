@@ -19,6 +19,9 @@ use Illuminate\View\View;
 
 class AuditLogController extends Controller
 {
+    /**
+     * Метки действий для отображения в интерфейсе.
+     */
     private const array ACTION_LABELS = [
         'auth.login' => 'Вошёл в систему',
         'auth.logout' => 'Вышел из системы',
@@ -55,6 +58,9 @@ class AuditLogController extends Controller
         'access.user_role_assigned' => 'Изменил роль сотрудника',
     ];
 
+    /**
+     * Типы сущностей для отображения в интерфейсе.
+     */
     private const array ENTITY_TYPES = [
         JivoChat::class => 'Диалог',
         JivoMessage::class => 'Сообщение',
@@ -67,6 +73,9 @@ class AuditLogController extends Controller
 
     /**
      * Показывает доступные пользователю записи журнала с фильтрами.
+     *
+     * @param  Request  $request  HTTP-запрос с фильтрами.
+     * @param  AuditLogPolicy  $policy  Политика доступа к записям журнала.
      */
     public function index(Request $request, AuditLogPolicy $policy): View
     {

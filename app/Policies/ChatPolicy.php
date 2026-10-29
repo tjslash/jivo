@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\JivoChatStatus;
 use App\Models\JivoChat;
 use App\Models\User;
 use App\Support\AccessControl;
@@ -64,6 +65,24 @@ class ChatPolicy
         return $chat->assigned_user_id === $user->id
             ? true
             : Response::denyAsNotFound();
+    }
+
+    /**
+     * Проверяет, может ли пользователь передать назначенный ему чат.
+     *
+     * @param  User  $user  Пользователь, передающий чат.
+     * @param  JivoChat  $chat  Чат для передачи.
+     */
+    public function transfer(User $user, JivoChat $chat): bool|Response
+    {
+        $canTransfer = in_array($chat->status, [
+            JivoChatStatus::Active->value,
+            JivoChatStatus::Accepted->value,
+        ], true)
+            && $chat->assigned_user_id === $user->id
+            && $chat->department_id !== null;
+
+        return $canTransfer ? true : Response::denyAsNotFound();
     }
 
     /**

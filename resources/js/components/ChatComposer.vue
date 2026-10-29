@@ -50,6 +50,22 @@ function handleChatSelected(event: Event): void {
     }
 }
 
+function handleChatDeselected(): void {
+    chatId.value = null;
+    text.value = '';
+    error.value = '';
+
+    const title = document.querySelector<HTMLElement>('#chatTitle');
+    if (title) {
+        title.textContent = 'Выберите чат';
+    }
+
+    const subtitle = document.querySelector<HTMLElement>('#chatSub');
+    if (subtitle) {
+        subtitle.textContent = 'Переписка с клиентом появится здесь';
+    }
+}
+
 function chatChannelType(chat: Chat): string {
     switch (chat.channel_type) {
         case 'avito':
@@ -244,10 +260,14 @@ async function toggleVoiceRecording(): Promise<void> {
     }
 }
 
-onMounted(() => window.addEventListener('chat-selected', handleChatSelected));
-onUnmounted(() =>
-    window.removeEventListener('chat-selected', handleChatSelected),
-);
+onMounted(() => {
+    window.addEventListener('chat-selected', handleChatSelected);
+    window.addEventListener('chat-deselected', handleChatDeselected);
+});
+onUnmounted(() => {
+    window.removeEventListener('chat-selected', handleChatSelected);
+    window.removeEventListener('chat-deselected', handleChatDeselected);
+});
 </script>
 
 <template>

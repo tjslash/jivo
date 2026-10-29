@@ -21,6 +21,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
 {
     use Dispatchable, Queueable;
 
+    /**
+     * Создаёт задачу для эскалации непринятого чата.
+     *
+     * @param  int  $chatId  ID чата.
+     * @param  int  $assignedUserId  ID текущего назначенного пользователя.
+     * @param  string  $assignmentToken  Токен назначения.
+     */
     public function __construct(
         public int $chatId,
         public int $assignedUserId,
@@ -29,6 +36,11 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
 
     /**
      * Переназначает чат следующему менеджеру, если текущий не принял его вовремя.
+     *
+     * @param  DistributionRuleEngine  $distributionRuleEngine  Движок правил распределения.
+     * @param  JivoChatNotificationDispatcher  $notificationDispatcher  Диспетчер уведомлений о чате.
+     * @param  AuditLogger  $auditLogger  Логгер аудита.
+     * @param  JivoSystemMessageService  $systemMessageService  Сервис системных сообщений Jivo.
      */
     public function handle(
         DistributionRuleEngine $distributionRuleEngine,

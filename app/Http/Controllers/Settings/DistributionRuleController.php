@@ -33,6 +33,8 @@ class DistributionRuleController extends Controller
 
     /**
      * Возвращает правила и доступные для настройки отделы и сотрудников.
+     *
+     * @param  Request  $request  Запрос с информацией о пользователе.
      */
     public function data(Request $request): JsonResponse
     {
@@ -104,6 +106,7 @@ class DistributionRuleController extends Controller
      * Преобразует текст в черновик правила, не сохраняя его до подтверждения.
      *
      * @param  DescribeDistributionRuleRequest  $request  Проверенные описание и область правила.
+     * @param  DistributionRuleDescriptionService  $descriptionService  Сервис для генерации описания правила.
      */
     public function describe(
         DescribeDistributionRuleRequest $request,
@@ -161,6 +164,8 @@ class DistributionRuleController extends Controller
      * Создаёт правило после проверки условий и доступных отделов.
      *
      * @param  SaveDistributionRuleRequest  $request  Проверенные данные правила.
+     * @param  DistributionRuleParser  $parser  Парсер условий правила.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function store(
         SaveDistributionRuleRequest $request,
@@ -184,6 +189,8 @@ class DistributionRuleController extends Controller
      *
      * @param  SaveDistributionRuleRequest  $request  Проверенные данные правила.
      * @param  DistributionRule  $distributionRule  Изменяемое правило.
+     * @param  DistributionRuleParser  $parser  Парсер условий правила.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function update(
         SaveDistributionRuleRequest $request,
@@ -207,6 +214,7 @@ class DistributionRuleController extends Controller
      * Удаляет выбранное правило.
      *
      * @param  DistributionRule  $distributionRule  Удаляемое правило.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function destroy(
         Request $request,

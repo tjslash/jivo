@@ -16,6 +16,12 @@ use RuntimeException;
 
 abstract class NotificationChannelAdapter
 {
+    /**
+     * Создаёт адаптер канала уведомлений.
+     *
+     * @param  NotifierManager  $notifierManager  Менеджер отправки уведомлений.
+     * @param  NotificationTemplateRenderer  $renderer  Рендерер шаблонов уведомлений.
+     */
     public function __construct(
         private readonly NotifierManager $notifierManager,
         private readonly NotificationTemplateRenderer $renderer,
@@ -23,6 +29,12 @@ abstract class NotificationChannelAdapter
 
     abstract protected function channel(): NotificationChannelType;
 
+    /**
+     * Отправляет уведомление через канал.
+     *
+     * @param  object  $notifiable  Получатель уведомления.
+     * @param  Notification  $notification  Уведомление для отправки.
+     */
     public function send(object $notifiable, Notification $notification): void
     {
         if (! $notifiable instanceof User || ! $notification instanceof ChatLifecycleNotification) {
@@ -68,6 +80,10 @@ abstract class NotificationChannelAdapter
 
     /**
      * Возвращает адрес получателя для драйвера канала.
+     *
+     * @param  User  $user  Пользователь, которому отправляется уведомление.
+     * @param  NotificationSetting  $setting  Настройка уведомлений для пользователя.
+     * @return string Адрес получателя.
      */
     protected function recipientAddress(User $user, NotificationSetting $setting): string
     {

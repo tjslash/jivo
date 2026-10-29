@@ -7,6 +7,11 @@ use Illuminate\View\View;
 
 class DocsController extends Controller
 {
+    /**
+     * Конструктор контроллера документации.
+     *
+     * @param  Documentation  $documentation  Сервис для работы с документацией.
+     */
     public function __construct(
         private readonly Documentation $documentation,
     ) {}
@@ -21,6 +26,8 @@ class DocsController extends Controller
 
     /**
      * Показывает страницу документации по слагу.
+     *
+     * @param  string  $slug  Слаг страницы документации.
      */
     public function show(string $slug): View
     {
@@ -29,6 +36,8 @@ class DocsController extends Controller
 
     /**
      * Формирует данные для шаблона документации.
+     *
+     * @param  string  $slug  Слаг страницы документации.
      */
     private function renderPage(string $slug): View
     {
@@ -48,6 +57,7 @@ class DocsController extends Controller
     /**
      * Возвращает элементы навигации по документации.
      *
+     * @param  string  $current  Слаг текущей страницы документации.
      * @return list<array{title: string, url: string, active: bool}>
      */
     private function navigation(string $current): array

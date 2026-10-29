@@ -27,6 +27,8 @@ class DepartmentController extends Controller
 
     /**
      * Возвращает отделы, доступные пользователю, и список сотрудников.
+     *
+     * @param  Request  $request  Запрос с информацией о пользователе.
      */
     public function data(Request $request): JsonResponse
     {
@@ -61,6 +63,9 @@ class DepartmentController extends Controller
 
     /**
      * Создаёт отдел.
+     *
+     * @param  SaveDepartmentRequest  $request  Запрос с информацией о новом отделе.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function store(SaveDepartmentRequest $request, AuditLogger $auditLogger): JsonResponse
     {
@@ -87,6 +92,10 @@ class DepartmentController extends Controller
 
     /**
      * Изменяет отдел. Назначать руководителя может только пользователь с правом управления всеми отделами.
+     *
+     * @param  SaveDepartmentRequest  $request  Запрос с информацией об изменениях отдела.
+     * @param  Department  $department  Отдел, который изменяется.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function update(
         SaveDepartmentRequest $request,
@@ -118,6 +127,9 @@ class DepartmentController extends Controller
 
     /**
      * Удаляет отдел, если с ним не связаны сотрудники, правила и чаты.
+     *
+     * @param  Department  $department  Отдел, который удаляется.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function destroy(Department $department, AuditLogger $auditLogger): JsonResponse
     {
@@ -139,6 +151,8 @@ class DepartmentController extends Controller
 
     /**
      * Проверяет, принадлежит ли отделу правило или указывает ли правило на него как на цель.
+     *
+     * @param  Department  $department  Отдел для проверки.
      */
     private function hasRules(Department $department): bool
     {

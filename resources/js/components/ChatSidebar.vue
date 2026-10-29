@@ -9,6 +9,7 @@ interface Chat {
     last_message_at: string | null;
     assigned_user_id: number | null;
     can_accept: boolean;
+    can_transfer: boolean;
     rating_pending?: boolean;
     rating: {
         value: 'bad' | 'badnormal' | 'normal' | 'goodnormal' | 'good';
@@ -204,6 +205,19 @@ function handleChatAccepted(event: Event): void {
     );
 }
 
+function handleChatTransferred(event: Event): void {
+    const { chatId } = (event as CustomEvent<{ chatId: number }>).detail;
+
+    chats.value = chats.value.filter((chat) => chat.id !== chatId);
+
+    if (selectedChatId.value === chatId) {
+        selectedChatId.value = null;
+        window.dispatchEvent(new CustomEvent('chat-deselected'));
+    }
+
+    void loadChats(true, Math.max(currentPage.value, 1));
+}
+
 async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
     const requestId = ++chatListRequest;
     const pages = reset
@@ -365,6 +379,7 @@ onMounted(() => {
     });
     window.addEventListener('chat-closed', handleChatClosed);
     window.addEventListener('chat-accepted', handleChatAccepted);
+    window.addEventListener('chat-transferred', handleChatTransferred);
     void loadChats().then(loadInitialChat);
 });
 
@@ -377,6 +392,7 @@ onUnmounted(() => {
     );
     window.removeEventListener('chat-closed', handleChatClosed);
     window.removeEventListener('chat-accepted', handleChatAccepted);
+    window.removeEventListener('chat-transferred', handleChatTransferred);
 
     if (echoClient) {
         echoClient.leave(chatListChannel);

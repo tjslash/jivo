@@ -4,6 +4,7 @@ import ChatSidebar from './components/ChatSidebar.vue';
 import ChatFilters from './components/ChatFilters.vue';
 import ChatComposer from './components/ChatComposer.vue';
 import ChatAcceptButton from './components/ChatAcceptButton.vue';
+import ChatTransferButton from './components/ChatTransferButton.vue';
 import ChatCloseButton from './components/ChatCloseButton.vue';
 import ChatCrmButton from './components/ChatCrmButton.vue';
 import ChatRatingRequestButton from './components/ChatRatingRequestButton.vue';
@@ -92,6 +93,13 @@ if (typeof document !== 'undefined') {
 
     if (chatAccept) {
         createApp(ChatAcceptButton).mount(chatAccept);
+    }
+
+    const chatTransfer =
+        document.querySelector<HTMLElement>('#chat-transfer-app');
+
+    if (chatTransfer) {
+        createApp(ChatTransferButton).mount(chatTransfer);
     }
 
     const ratingRequest = document.querySelector<HTMLElement>(

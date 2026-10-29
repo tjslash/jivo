@@ -8,6 +8,8 @@ use InvalidArgumentException;
 class DistributionRuleValidator
 {
     /**
+     * Список полей, доступных для условий правила.
+     *
      * @var list<string>
      */
     public const FIELDS = [
@@ -22,6 +24,8 @@ class DistributionRuleValidator
     ];
 
     /**
+     * Список операторов, доступных для условий правила.
+     *
      * @var list<string>
      */
     public const OPERATORS = [
