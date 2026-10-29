@@ -69,16 +69,16 @@ const chatListChannel = 'jivo-chats';
 
 const onlineChats = computed(() =>
     chats.value.filter(
-        (chat) => chat.status === 'accepted' || chat.status === 'active',
+        (chat) =>
+            chat.status === 'accepted' ||
+            chat.status === 'active' ||
+            chat.status === 'offline',
     ),
 );
 
 const offlineChats = computed(() =>
     chats.value.filter(
-        (chat) =>
-            chat.status === 'closed' ||
-            chat.status === 'finished' ||
-            chat.status === 'offline',
+        (chat) => chat.status === 'closed' || chat.status === 'finished',
     ),
 );
 
@@ -162,6 +162,16 @@ function chatInitials(chat: Chat): string {
 function selectChat(chat: Chat): void {
     selectedChatId.value = chat.id;
     window.dispatchEvent(new CustomEvent('chat-selected', { detail: chat }));
+}
+
+function deduplicateChats(chatList: Chat[]): Chat[] {
+    const uniqueChats = new Map<number, Chat>();
+
+    for (const chat of chatList) {
+        uniqueChats.set(chat.id, chat);
+    }
+
+    return [...uniqueChats.values()];
 }
 
 function handleChatClosed(event: Event): void {
@@ -250,9 +260,9 @@ async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
 
         if (requestId === chatListRequest) {
             const loadedChats = payloads.flatMap((payload) => payload.data);
-            chats.value = reset
-                ? loadedChats
-                : [...chats.value, ...loadedChats];
+            chats.value = deduplicateChats(
+                reset ? loadedChats : [...chats.value, ...loadedChats],
+            );
             currentPage.value =
                 payloads.at(-1)?.meta.current_page ?? currentPage.value;
             hasMore.value = payloads.at(-1)?.meta.has_more ?? false;
@@ -325,8 +335,11 @@ async function loadInitialChat(): Promise<void> {
         }
 
         const payload = (await response.json()) as { data: Chat };
-        chats.value = [payload.data, ...chats.value];
-        selectChat(payload.data);
+        chats.value = deduplicateChats([payload.data, ...chats.value]);
+        const selectedChat =
+            chats.value.find((chat) => chat.id === payload.data.id) ??
+            payload.data;
+        selectChat(selectedChat);
     } catch {
         refreshError.value = true;
     }

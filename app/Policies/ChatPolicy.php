@@ -50,13 +50,17 @@ class ChatPolicy
     }
 
     /**
-     * Проверяет, может ли пользователь принять назначенный ему чат.
+     * Проверяет, может ли пользователь принять назначенный ему или ожидающий назначения чат.
      *
      * @param  User  $user  Пользователь, который принимает чат.
      * @param  JivoChat  $chat  Чат, назначенный пользователю.
      */
     public function accept(User $user, JivoChat $chat): bool|Response
     {
+        if ($chat->status === 'offline' && $chat->assigned_user_id === null) {
+            return $this->view($user, $chat);
+        }
+
         return $chat->assigned_user_id === $user->id
             ? true
             : Response::denyAsNotFound();

@@ -10,7 +10,7 @@ class CrmTokenAuthenticator
     /**
      * Проверяет одноразовый токен через CRM и возвращает подтверждённые данные пользователя.
      *
-     * @return array{id: int, name: string, email: string, phone?: string|null, position?: string|null, avatar?: string|null}|null
+     * @return array{id: int, name: string, email: string, order_group?: int|null, phone?: string|null, position?: string|null, avatar?: string|null}|null
      */
     public function authenticate(string $token): ?array
     {
@@ -54,6 +54,7 @@ class CrmTokenAuthenticator
             'user.id' => ['required', 'integer', 'min:1'],
             'user.name' => ['required', 'string', 'max:255'],
             'user.email' => ['required', 'email', 'max:255'],
+            'user.order_group' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'user.phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'user.position' => ['sometimes', 'nullable', 'string', 'max:64'],
             'user.avatar' => ['sometimes', 'nullable', 'string', 'max:2048'],

@@ -3,9 +3,11 @@
         jivo.itblag.ru / <b id="crumb">Дашборд</b>
     </div>
     <div class="actions">
-        <button class="icon-btn" title="Уведомления">
-            🔔 3
-        </button>
+        @if ($pendingAcceptanceChatCount > 0)
+            <a class="icon-btn" title="Уведомления" href="{{ route('chat.index') }}">
+                🔔 <span class="badge">{{ $pendingAcceptanceChatCount }}</span>
+            </a>
+        @endif
         <a class="icon-btn" href="{{ route('profile.index') }}">
             👤 {{ auth()->user()->name }}
         </a>

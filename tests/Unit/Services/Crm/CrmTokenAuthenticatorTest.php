@@ -26,6 +26,7 @@ it('returns CRM identity only for an active unexpired token', function (): void 
                 'id' => 601,
                 'name' => 'Пётр',
                 'email' => 'petr@example.com',
+                'order_group' => 12,
             ],
         ]),
     ]);
@@ -36,6 +37,7 @@ it('returns CRM identity only for an active unexpired token', function (): void 
         'id' => 601,
         'name' => 'Пётр',
         'email' => 'petr@example.com',
+        'order_group' => 12,
     ]);
 
     Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'

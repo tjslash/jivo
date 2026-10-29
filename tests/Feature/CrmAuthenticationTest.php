@@ -54,6 +54,7 @@ it('creates a user from CRM identity and establishes a session', function (): vo
                 'id' => 501,
                 'name' => 'Иван Иванов',
                 'email' => 'ivan@example.com',
+                'order_group' => 12,
                 'phone' => '+79990000000',
                 'position' => 'Менеджер',
                 'avatar' => null,
@@ -81,6 +82,7 @@ it('creates a user from CRM identity and establishes a session', function (): vo
         'id' => $user->id,
         'name' => 'Иван Иванов',
         'email' => 'ivan@example.com',
+        'joomla_group_id' => 12,
         'phone' => '+79990000000',
         'position' => 'Менеджер',
     ]);
@@ -109,6 +111,7 @@ it('updates the matching CRM user without replacing local availability status', 
                 'id' => 502,
                 'name' => 'Новое имя',
                 'email' => 'new@example.com',
+                'order_group' => 34,
                 'phone' => null,
                 'position' => 'РОП',
                 'avatar' => null,
@@ -127,6 +130,7 @@ it('updates the matching CRM user without replacing local availability status', 
     $this->assertAuthenticatedAs($user->refresh(), 'web');
     expect($user->refresh()->name)->toBe('Новое имя')
         ->and($user->email)->toBe('new@example.com')
+        ->and($user->joomla_group_id)->toBe(34)
         ->and($user->status)->toBe(UserStatus::Pause);
 });
 
@@ -140,6 +144,7 @@ it('does not duplicate the user on repeated CRM login', function (): void {
                 'id' => 503,
                 'name' => 'Анна Петрова',
                 'email' => 'anna@example.com',
+                'order_group' => 56,
             ],
         ]),
     ]);

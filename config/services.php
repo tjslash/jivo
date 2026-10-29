@@ -57,5 +57,8 @@ return [
         'token_validation_url' => env('CRM_TOKEN_VALIDATION_URL'),
         'client_id' => env('CRM_CLIENT_ID'),
         'client_secret' => env('CRM_CLIENT_SECRET'),
+        'create_request_url' => env('CRM_CREATE_REQUEST_URL'),
+        'url' => env('CRM_URL'),
+        'api_key' => env('CRM_API_KEY'),
     ],
 ];

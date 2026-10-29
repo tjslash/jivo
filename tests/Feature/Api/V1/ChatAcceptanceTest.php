@@ -6,13 +6,15 @@ use App\Jobs\PersistAuditLog;
 use App\Models\Department;
 use App\Models\JivoChat;
 use App\Models\User;
+use App\Support\AccessControl;
+use Database\Seeders\AccessControlSeeder;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 
 it('lets the assigned manager accept their chat and stops its escalation state', function (): void {
     $manager = User::factory()->create();
-    $department = Department::factory()->create();
+    $department = Department::factory()->create(['rop_id' => $manager->id]);
     $department->users()->attach($manager);
     $chat = JivoChat::factory()->create([
         'department_id' => $department->id,
@@ -78,4 +80,26 @@ it('returns a conflict when the assigned manager attempts to accept an already a
         ->assertConflict();
 
     expect($chat->fresh()->status)->toBe('accepted');
+});
+
+it('lets a department manager accept a chat waiting for assignment', function (): void {
+    $this->seed(AccessControlSeeder::class);
+    $manager = User::factory()->create();
+    $manager->assignRole(AccessControl::SALES_MANAGER);
+    $department = Department::factory()->create(['rop_id' => $manager->id]);
+    $department->users()->attach($manager);
+    $chat = JivoChat::factory()->create([
+        'department_id' => $department->id,
+        'assigned_user_id' => null,
+        'status' => 'offline',
+    ]);
+
+    $this->actingAs($manager)
+        ->postJson(route('api.v1.chats.accept', $chat))
+        ->assertOk()
+        ->assertJson(['result' => 'ok']);
+
+    expect($chat->fresh()->status)->toBe('accepted')
+        ->and($chat->fresh()->assigned_user_id)->toBe($manager->id)
+        ->and($chat->fresh()->accepted_at)->not->toBeNull();
 });

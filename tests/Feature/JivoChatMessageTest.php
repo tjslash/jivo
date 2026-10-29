@@ -709,6 +709,9 @@ it('returns the chat list with client data', function (): void {
             'status' => 'active',
             'client' => [
                 'name' => 'Иван Петров',
+                'phone' => null,
+                'email' => null,
+                'city' => null,
                 'description' => 'Онлайн-клиент',
                 'has_contacts' => false,
             ],
@@ -718,6 +721,9 @@ it('returns the chat list with client data', function (): void {
             'status' => 'finished',
             'client' => [
                 'name' => 'Анна Смирнова',
+                'phone' => null,
+                'email' => null,
+                'city' => null,
                 'description' => null,
                 'has_contacts' => false,
             ],

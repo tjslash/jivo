@@ -22,6 +22,7 @@ class Documentation
             ['slug' => 'index', 'title' => 'Обзор', 'path' => 'docs/index.md'],
             ['slug' => 'technical-specifications', 'title' => 'Техническое задание', 'path' => 'docs/technical-specifications.md'],
             ['slug' => 'oauth', 'title' => 'Авторизация через CRM', 'path' => 'docs/pages/oauth.md'],
+            ['slug' => 'chat', 'title' => 'Диалоги', 'path' => 'docs/pages/chat.md'],
             ['slug' => 'jivo-integration', 'title' => 'Интеграция с Jivo', 'path' => 'docs/pages/jivo-integration.md'],
             ['slug' => 'distribution-rules', 'title' => 'Распределение обращений', 'path' => 'docs/pages/distribution-rules.md'],
             ['slug' => 'profile', 'title' => 'Профиль и настройки', 'path' => 'docs/pages/profile.md'],

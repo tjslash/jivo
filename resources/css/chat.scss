@@ -469,6 +469,17 @@
     font-size: 11px;
 }
 
+.chat-crm-success {
+    max-width: 220px;
+    color: colors.$success;
+    font-size: 11px;
+}
+
+.chat-crm-field-error {
+    color: colors.$danger;
+    font-size: 11px;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

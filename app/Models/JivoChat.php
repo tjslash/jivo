@@ -103,6 +103,16 @@ class JivoChat extends Model
     }
 
     /**
+     * Возвращает обращения CRM, созданные для чата.
+     *
+     * @return HasMany<CrmRequest, $this>
+     */
+    public function crmRequests(): HasMany
+    {
+        return $this->hasMany(CrmRequest::class, 'chat_id');
+    }
+
+    /**
      * Ограничивает список чатов переданными фильтрами.
      *
      * @param  Builder<JivoChat>  $query  Построитель запроса чатов.

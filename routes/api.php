@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ChatController;
+use App\Http\Controllers\Api\V1\CrmRequestController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DashboardManagerStatusController;
 use App\Http\Controllers\Api\V1\JivoController;
@@ -28,6 +29,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('chats/{chat}/close', [ChatController::class, 'close'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.close');
+        Route::post('chats/{chat}/crm-requests', [CrmRequestController::class, 'store'])
+            ->middleware('can:view,chat')
+            ->name('api.v1.chats.crm-requests.store');
+        Route::get('chats/{chat}/crm-requests', [CrmRequestController::class, 'status'])
+            ->middleware('can:view,chat')
+            ->name('api.v1.chats.crm-requests.status');
         Route::post('chats/{chat}/rating-request', [ChatController::class, 'requestRating'])
             ->middleware('can:view,chat')
             ->name('api.v1.chats.rating-request');
