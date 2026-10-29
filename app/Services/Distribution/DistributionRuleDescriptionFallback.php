@@ -75,6 +75,9 @@ class DistributionRuleDescriptionFallback
 
     /**
      * Определяет известный город клиента.
+     *
+     * @param  string  $description  Текст описания правила.
+     * @return string|null Название города, если найдено, иначе null.
      */
     private function findCity(string $description): ?string
     {
@@ -88,7 +91,9 @@ class DistributionRuleDescriptionFallback
     /**
      * Находит целевой отдел по его названию или алиасу в тексте.
      *
+     * @param  string  $description  Текст описания правила.
      * @param  Collection<int, Department>  $departments  Отделы, доступные пользователю.
+     * @return Department|null Найденный отдел или null, если не найден.
      */
     private function findDepartment(string $description, Collection $departments): ?Department
     {

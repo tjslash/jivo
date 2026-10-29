@@ -28,6 +28,8 @@ class AuditLogPolicy
      *
      * @param  User  $user  Пользователь, для которого проверяется право.
      * @param  int|null  $ownerId  Идентификатор владельца записи журнала (может быть null).
+     * @param  int|null  $departmentId  Идентификатор отдела записи журнала (может быть null).
+     * @return bool Результат проверки права доступа.
      */
     public function view(User $user, ?int $ownerId, ?int $departmentId): bool
     {
@@ -47,6 +49,7 @@ class AuditLogPolicy
     /**
      * Ограничивает выборку журнала доступными пользователю записями.
      *
+     * @param  User  $user  Пользователь, для которого формируется выборка.
      * @param  Builder<AuditLog>  $query  Исходная выборка журнала действий.
      * @return Builder<AuditLog> Выборка с ограничениями по правам пользователя.
      */

@@ -4,14 +4,29 @@ namespace App\Enums;
 
 enum JivoChatStatus: string
 {
+    /**
+     * Статус: активный: чат в работе или ожидает принятия.
+     */
     case Active = 'active';
 
+    /**
+     * Статус: принят.
+     */
     case Accepted = 'accepted';
 
+    /**
+     * Статус: оффлайн.
+     */
     case Offline = 'offline';
 
+    /**
+     * Статус: закрыт.
+     */
     case Closed = 'closed';
 
+    /**
+     * Статус: завершён.
+     */
     case Finished = 'finished';
 
     /**

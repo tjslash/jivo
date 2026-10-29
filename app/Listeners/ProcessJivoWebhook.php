@@ -13,6 +13,8 @@ class ProcessJivoWebhook implements ShouldQueue
 {
     /**
      * Создаёт экземпляр обработчика.
+     *
+     * @param  JivoWebhookProcessor  $processor  Сервис обработки webhook Jivo.
      */
     public function __construct(protected JivoWebhookProcessor $processor)
     {

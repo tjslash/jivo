@@ -19,6 +19,11 @@ use Illuminate\Support\Collection;
  */
 class JivoChatService
 {
+    /**
+     * Конструктор сервиса чатов Jivo.
+     *
+     * @param  ChatPolicy  $chatPolicy  Политика доступа к чатам.
+     */
     public function __construct(
         private readonly ChatPolicy $chatPolicy,
     ) {}
@@ -34,6 +39,7 @@ class JivoChatService
      *      jivo_chat_id: int,
      *      assigned_user_id: int|null,
      *      can_accept: bool,
+     *      can_transfer: bool,
      *      department_id: int|null,
      *      status: string,
      *      status_title: string,
@@ -101,6 +107,7 @@ class JivoChatService
                  *      jivo_chat_id: int,
                  *      assigned_user_id: int|null,
                  *      can_accept: bool,
+                 *      can_transfer: bool,
                  *      department_id: int|null,
                  *      status: string,
                  *      status_title: string,
@@ -127,6 +134,7 @@ class JivoChatService
                         || ($chat->status === JivoChatStatus::Offline->value
                             && $chat->assigned_user_id === null)
                     ) && $this->chatPolicy->accept($user, $chat) === true,
+                    'can_transfer' => $this->chatPolicy->transfer($user, $chat) === true,
                     'department_id' => $chat->department_id,
                     'status' => $chat->status,
                     'url' => $chat->url,
@@ -184,6 +192,7 @@ class JivoChatService
      *      jivo_chat_id: int,
      *      assigned_user_id: int|null,
      *      can_accept: bool,
+     *      can_transfer: bool,
      *      status: string,
      *      status_title: string,
      *      last_message_at: string|null,
@@ -219,6 +228,7 @@ class JivoChatService
                 || ($chat->status === JivoChatStatus::Offline->value
                     && $chat->assigned_user_id === null)
             ) && $this->chatPolicy->accept($user, $chat) === true,
+            'can_transfer' => $this->chatPolicy->transfer($user, $chat) === true,
             'status' => $chat->status,
             'status_title' => JivoChatStatus::from($chat->status)
                 ->title($chat->assigned_user_id),

@@ -7,6 +7,11 @@ use JsonException;
 
 class DistributionRuleParser
 {
+    /**
+     * Конструктор парсера правил распределения.
+     *
+     * @param  DistributionRuleValidator  $validator  Валидатор условий правил.
+     */
     public function __construct(
         private readonly DistributionRuleValidator $validator,
     ) {}

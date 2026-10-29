@@ -26,6 +26,14 @@ function handleChatSelected(event: Event): void {
     error.value = '';
 }
 
+function handleChatDeselected(): void {
+    chatId.value = null;
+    canAccept.value = false;
+    accepted.value = false;
+    accepting.value = false;
+    error.value = '';
+}
+
 async function acceptChat(): Promise<void> {
     if (!chatId.value || !canAccept.value || accepting.value) {
         return;
@@ -74,10 +82,14 @@ async function acceptChat(): Promise<void> {
     }
 }
 
-onMounted(() => window.addEventListener('chat-selected', handleChatSelected));
-onUnmounted(() =>
-    window.removeEventListener('chat-selected', handleChatSelected),
-);
+onMounted(() => {
+    window.addEventListener('chat-selected', handleChatSelected);
+    window.addEventListener('chat-deselected', handleChatDeselected);
+});
+onUnmounted(() => {
+    window.removeEventListener('chat-selected', handleChatSelected);
+    window.removeEventListener('chat-deselected', handleChatDeselected);
+});
 </script>
 
 <template>

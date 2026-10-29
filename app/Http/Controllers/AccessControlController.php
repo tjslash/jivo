@@ -141,6 +141,7 @@ class AccessControlController extends Controller
      * Создаёт роль и связывает её с выбранными разрешениями.
      *
      * @param  StoreRoleRequest  $request  Проверенные данные создаваемой роли.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function storeRole(StoreRoleRequest $request, AuditLogger $auditLogger): JsonResponse
     {
@@ -171,6 +172,7 @@ class AccessControlController extends Controller
      *
      * @param  UpdateRoleRequest  $request  Проверенные данные роли.
      * @param  Role  $role  Роль, которую необходимо обновить.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function updateRole(
         UpdateRoleRequest $request,
@@ -214,6 +216,7 @@ class AccessControlController extends Controller
      * Удаляет незащищённую роль, если она не назначена пользователям.
      *
      * @param  Role  $role  Роль, которую требуется удалить.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function destroyRole(Role $role, AuditLogger $auditLogger): JsonResponse
     {
@@ -231,6 +234,7 @@ class AccessControlController extends Controller
      * Создаёт разрешение для последующего назначения ролям.
      *
      * @param  StorePermissionRequest  $request  Проверенные данные создаваемого разрешения.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function storePermission(
         StorePermissionRequest $request,
@@ -257,6 +261,7 @@ class AccessControlController extends Controller
      * Удаляет разрешение, если оно не управляет самим доступом.
      *
      * @param  Permission  $permission  Разрешение, которое требуется удалить.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function destroyPermission(
         Permission $permission,
@@ -282,6 +287,7 @@ class AccessControlController extends Controller
      *
      * @param  AssignUserRoleRequest  $request  Проверенный идентификатор назначаемой роли.
      * @param  User  $user  Сотрудник, которому назначается роль.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function assignUserRole(
         AssignUserRoleRequest $request,

@@ -16,6 +16,8 @@ class ProfileController extends Controller
 {
     /**
      * Показывает страницу профиля текущего пользователя.
+     *
+     * @param  Request  $request  HTTP-запрос текущего пользователя.
      */
     public function index(Request $request): View
     {
@@ -26,6 +28,8 @@ class ProfileController extends Controller
 
     /**
      * Возвращает данные профиля текущего пользователя.
+     *
+     * @param  Request  $request  HTTP-запрос текущего пользователя.
      */
     public function data(Request $request): JsonResponse
     {
@@ -42,6 +46,10 @@ class ProfileController extends Controller
 
     /**
      * Сохраняет изменения профиля текущего пользователя.
+     *
+     * @param  UpdateProfileRequest  $request  HTTP-запрос с данными профиля.
+     * @param  UpdateManagerProfile  $updateManagerProfile  Сервис для обновления профиля менеджера.
+     * @param  AuditLogger  $auditLogger  Логгер аудита изменений.
      */
     public function update(
         UpdateProfileRequest $request,
@@ -122,6 +130,7 @@ class ProfileController extends Controller
     /**
      * Формирует представление профиля пользователя.
      *
+     * @param  User  $user  Пользователь, чьё представление формируется.
      * @return array{
      *     id: int,
      *     name: string,

@@ -9,6 +9,8 @@ class ProcessJivoAgentInfo
 {
     /**
      * Создаёт экземпляр обработчика.
+     *
+     * @param  JivoChatProcessor  $processor  Обработчик чата Jivo.
      */
     public function __construct(protected JivoChatProcessor $processor)
     {

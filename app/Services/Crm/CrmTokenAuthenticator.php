@@ -10,6 +10,7 @@ class CrmTokenAuthenticator
     /**
      * Проверяет одноразовый токен через CRM и возвращает подтверждённые данные пользователя.
      *
+     * @param  string  $token  Одноразовый токен для проверки в CRM.
      * @return array{id: int, name: string, email: string, order_group?: int|null, phone?: string|null, position?: string|null, avatar?: string|null}|null
      */
     public function authenticate(string $token): ?array

@@ -53,6 +53,12 @@ class AuditLogger
         ]);
     }
 
+    /**
+     * Определяет идентификатор отдела для переданной сущности.
+     *
+     * @param  Model|null  $entity  Сущность, для которой нужно определить отдел.
+     * @return int|null Идентификатор отдела или null, если не удалось определить.
+     */
     private function departmentId(?Model $entity): ?int
     {
         if ($entity instanceof Department) {

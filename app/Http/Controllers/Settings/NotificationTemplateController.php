@@ -40,6 +40,9 @@ class NotificationTemplateController extends Controller
 
     /**
      * Создаёт шаблон оповещения.
+     *
+     * @param  SaveNotificationTemplateRequest  $request  Проверенные данные шаблона.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function store(
         SaveNotificationTemplateRequest $request,
@@ -56,6 +59,10 @@ class NotificationTemplateController extends Controller
 
     /**
      * Изменяет шаблон оповещения.
+     *
+     * @param  SaveNotificationTemplateRequest  $request  Проверенные данные шаблона.
+     * @param  NotificationTemplate  $notificationTemplate  Изменяемый шаблон.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function update(
         SaveNotificationTemplateRequest $request,
@@ -75,6 +82,9 @@ class NotificationTemplateController extends Controller
 
     /**
      * Удаляет шаблон оповещения.
+     *
+     * @param  NotificationTemplate  $notificationTemplate  Удаляемый шаблон.
+     * @param  AuditLogger  $auditLogger  Логгер для записи изменений.
      */
     public function destroy(
         NotificationTemplate $notificationTemplate,
@@ -92,6 +102,7 @@ class NotificationTemplateController extends Controller
     /**
      * Формирует представление шаблона для интерфейса.
      *
+     * @param  NotificationTemplate  $template  Шаблон для представления.
      * @return array{id: int, channel: string, subject: string, body: string}
      */
     private function present(NotificationTemplate $template): array

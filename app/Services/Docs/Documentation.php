@@ -36,6 +36,7 @@ class Documentation
     /**
      * Находит страницу документации по слагу.
      *
+     * @param  string  $slug  Слаг страницы документации.
      * @return array{slug: string, title: string, path: string}|null
      */
     public function find(string $slug): ?array

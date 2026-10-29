@@ -27,9 +27,7 @@
                     </div>
                     <div class="chat-actions">
                         <div id="chat-accept-app"></div>
-                        <button class="btn small" type="button" disabled>
-                            Передать
-                        </button>
+                        <div id="chat-transfer-app"></div>
                         <div
                             id="chat-crm-app"
                             data-store-url="{{ route('api.v1.chats.crm-requests.store', ['chat' => '__CHAT_ID__']) }}"

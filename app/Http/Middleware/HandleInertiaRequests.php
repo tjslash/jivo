@@ -19,6 +19,8 @@ class HandleInertiaRequests extends Middleware
     /**
      * Determines the current asset version.
      *
+     * @param  Request  $request  HTTP-запрос.
+     *
      * @see https://inertiajs.com/asset-versioning
      */
     public function version(Request $request): ?string
@@ -28,6 +30,8 @@ class HandleInertiaRequests extends Middleware
 
     /**
      * Define the props that are shared by default.
+     *
+     * @param  Request  $request  HTTP-запрос текущего пользователя.
      *
      * @see https://inertiajs.com/shared-data
      *

@@ -134,6 +134,17 @@ function handleChatSelected(event: Event): void {
     void loadCrmStatus();
 }
 
+function handleChatDeselected(): void {
+    selectedChat.value = null;
+    open.value = false;
+    submitting.value = false;
+    statusLoading.value = false;
+    success.value = '';
+    error.value = '';
+    crmStatus.value = 'none';
+    crmRequestId.value = null;
+}
+
 function openModal(): void {
     if (!selectedChat.value || crmStatus.value === 'sent') {
         return;
@@ -217,10 +228,14 @@ async function submit(): Promise<void> {
     }
 }
 
-onMounted(() => window.addEventListener('chat-selected', handleChatSelected));
-onUnmounted(() =>
-    window.removeEventListener('chat-selected', handleChatSelected),
-);
+onMounted(() => {
+    window.addEventListener('chat-selected', handleChatSelected);
+    window.addEventListener('chat-deselected', handleChatDeselected);
+});
+onUnmounted(() => {
+    window.removeEventListener('chat-selected', handleChatSelected);
+    window.removeEventListener('chat-deselected', handleChatDeselected);
+});
 </script>
 
 <template>

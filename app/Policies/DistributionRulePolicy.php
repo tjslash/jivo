@@ -30,6 +30,9 @@ class DistributionRulePolicy
 
     /**
      * Проверяет право создания правил.
+     *
+     * @param  User  $user  Пользователь, для которого проверяется право.
+     * @return bool Результат проверки права доступа.
      */
     public function create(User $user): bool
     {

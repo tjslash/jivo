@@ -84,7 +84,8 @@ class DistributionRuleAiResponseParser
     /**
      * Декодирует обычный JSON и JSON внутри блока форматирования.
      *
-     * @return array<string, mixed>
+     * @param  mixed  $response  Ответ AI, который нужно декодировать.
+     * @return array<string, mixed> Декодированные данные из ответа AI.
      */
     private function decode(mixed $response): array
     {

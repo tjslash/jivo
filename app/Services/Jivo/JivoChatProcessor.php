@@ -25,6 +25,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class JivoChatProcessor
 {
+    /**
+     * Конструктор процессора чатов Jivo.
+     *
+     * @param  DistributionRuleEngine  $distributionRuleEngine  Движок правил распределения.
+     * @param  AuditLogger  $auditLogger  Логгер аудита действий.
+     * @param  JivoSystemMessageService  $systemMessageService  Сервис системных сообщений Jivo.
+     */
     public function __construct(
         private readonly DistributionRuleEngine $distributionRuleEngine,
         private readonly AuditLogger $auditLogger,

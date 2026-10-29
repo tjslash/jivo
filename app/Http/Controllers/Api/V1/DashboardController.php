@@ -12,6 +12,9 @@ class DashboardController extends Controller
 {
     /**
      * Возвращает показатели дашборда и доступные статусы менеджеров.
+     *
+     * @param  Request  $request  Запрос с информацией о пользователе.
+     * @param  DashboardService  $dashboardService  Сервис для получения данных дашборда.
      */
     public function index(Request $request, DashboardService $dashboardService): JsonResponse
     {
