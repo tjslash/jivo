@@ -108,6 +108,14 @@
         align-items: center;
         gap: 14px;
         font-size: 13px;
+
+        .badge {
+            background: #ef4444;
+            color: colors.$white;
+            font-size: 11px;
+            padding: 1px 7px;
+            border-radius: 10px;
+        }
     }
 }
 

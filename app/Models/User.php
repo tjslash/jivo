@@ -21,6 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * @property int $id
  * @property int|null $joomla_user_id
+ * @property int|null $joomla_group_id
  * @property string $name
  * @property string $email
  * @property string|null $phone
@@ -35,7 +36,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $deleted_at
  * @property-read Collection<int, Role> $roles
  */
-#[Fillable(['joomla_user_id', 'name', 'email', 'phone', 'position', 'avatar', 'status', 'password'])]
+#[Fillable(['joomla_user_id', 'joomla_group_id', 'name', 'email', 'phone', 'position', 'avatar', 'status', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
@@ -91,6 +92,7 @@ class User extends Authenticatable implements PasskeyUser
     {
         return [
             'joomla_user_id' => 'integer',
+            'joomla_group_id' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,

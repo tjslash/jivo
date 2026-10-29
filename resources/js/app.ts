@@ -5,6 +5,7 @@ import ChatFilters from './components/ChatFilters.vue';
 import ChatComposer from './components/ChatComposer.vue';
 import ChatAcceptButton from './components/ChatAcceptButton.vue';
 import ChatCloseButton from './components/ChatCloseButton.vue';
+import ChatCrmButton from './components/ChatCrmButton.vue';
 import ChatRatingRequestButton from './components/ChatRatingRequestButton.vue';
 import AccessRoles from './components/access/AccessRoles.vue';
 import AccessRoleCreate from './components/access/AccessRoleCreate.vue';
@@ -75,6 +76,16 @@ if (typeof document !== 'undefined') {
         createApp(ChatCloseButton, {
             closeUrlTemplate: chatClose.dataset.closeUrl,
         }).mount(chatClose);
+    }
+
+    const chatCrm = document.querySelector<HTMLElement>('#chat-crm-app');
+
+    if (chatCrm?.dataset.storeUrl && chatCrm.dataset.statusUrl) {
+        createApp(ChatCrmButton, {
+            storeUrlTemplate: chatCrm.dataset.storeUrl,
+            statusUrlTemplate: chatCrm.dataset.statusUrl,
+            crmUrl: chatCrm.dataset.crmUrl ?? '',
+        }).mount(chatCrm);
     }
 
     const chatAccept = document.querySelector<HTMLElement>('#chat-accept-app');

@@ -15,7 +15,9 @@
         @can('chats.view.own')
             <a href="{{ route('chat.index') }}" class="{{ request()->routeIs('chat.*') ? 'active' : '' }}">
                 <span class="txt">Чаты</span>
-                <!-- <span class="badge">3</span> -->
+                @if ($pendingAcceptanceChatCount > 0)
+                    <span class="badge">{{ $pendingAcceptanceChatCount }}</span>
+                @endif
             </a>
         @endcan
         <!-- <a href="#" class="{{ request()->routeIs('stats') ? 'active' : '' }}">

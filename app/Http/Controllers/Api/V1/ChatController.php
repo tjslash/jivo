@@ -115,12 +115,18 @@ class ChatController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($chat->id);
 
-            if ($lockedChat->status !== JivoChatStatus::Active->value || $lockedChat->assigned_user_id !== $user->id) {
+            $canAcceptAssignedChat = $lockedChat->status === JivoChatStatus::Active->value
+                && $lockedChat->assigned_user_id === $user->id;
+            $canAcceptUnassignedChat = $lockedChat->status === JivoChatStatus::Offline->value
+                && $lockedChat->assigned_user_id === null;
+
+            if (! $canAcceptAssignedChat && ! $canAcceptUnassignedChat) {
                 return false;
             }
 
             $lockedChat->update([
                 'status' => JivoChatStatus::Accepted->value,
+                'assigned_user_id' => $user->id,
                 'accepted_at' => now(),
             ]);
 

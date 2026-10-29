@@ -30,9 +30,12 @@
                         <button class="btn small" type="button" disabled>
                             Передать
                         </button>
-                        <button class="btn small" type="button" disabled>
-                            Создать в CRM
-                        </button>
+                        <div
+                            id="chat-crm-app"
+                            data-store-url="{{ route('api.v1.chats.crm-requests.store', ['chat' => '__CHAT_ID__']) }}"
+                            data-status-url="{{ route('api.v1.chats.crm-requests.status', ['chat' => '__CHAT_ID__']) }}"
+                            data-crm-url="{{ config('services.crm.url') }}"
+                        ></div>
                         <div
                             id="chat-rating-request-app"
                             data-request-url="{{ route('api.v1.chats.rating-request', ['chat' => '__CHAT_ID__']) }}"

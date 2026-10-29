@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Department;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
 use App\Models\JivoMessage;
@@ -153,6 +154,25 @@ it('explains when an unassigned active chat is searching for a manager', functio
         ->assertJsonPath('data.0.last_message_at', null);
 });
 
+it('marks a chat waiting for assignment as available for acceptance', function (): void {
+    $manager = User::factory()->create();
+    $manager->assignRole(AccessControl::SALES_MANAGER);
+    $department = Department::factory()->create(['rop_id' => $manager->id]);
+    $department->users()->attach($manager);
+    $chat = JivoChat::factory()->create([
+        'department_id' => $department->id,
+        'assigned_user_id' => null,
+        'status' => 'offline',
+    ]);
+
+    $this->actingAs($manager)
+        ->getJson(route('api.v1.chats.index'))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $chat->id)
+        ->assertJsonPath('data.0.status_title', 'Ожидает назначения')
+        ->assertJsonPath('data.0.can_accept', true);
+});
+
 it('returns only chats assigned to a manager', function (): void {
     $manager = User::factory()->create();
     $manager->assignRole(AccessControl::MANAGER);
@@ -166,4 +186,48 @@ it('returns only chats assigned to a manager', function (): void {
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $ownChat->id);
+});
+
+it('shows the count of chats awaiting acceptance in the sidebar and topbar', function (): void {
+    $manager = User::factory()->create();
+    $manager->assignRole(AccessControl::MANAGER);
+    $otherManager = User::factory()->create();
+    $otherManager->assignRole(AccessControl::MANAGER);
+
+    JivoChat::factory()->create([
+        'assigned_user_id' => $manager->id,
+        'status' => 'active',
+    ]);
+    JivoChat::factory()->create([
+        'assigned_user_id' => $manager->id,
+        'status' => 'accepted',
+    ]);
+    JivoChat::factory()->create([
+        'assigned_user_id' => null,
+        'status' => 'active',
+    ]);
+    JivoChat::factory()->create([
+        'assigned_user_id' => $otherManager->id,
+        'status' => 'active',
+    ]);
+
+    $response = $this->actingAs($manager)
+        ->get(route('chat.index'))
+        ->assertOk();
+
+    expect(substr_count($response->getContent(), '<span class="badge">1</span>'))->toBe(2);
+});
+
+it('hides the count badge when no chats await acceptance', function (): void {
+    $manager = User::factory()->create();
+    $manager->assignRole(AccessControl::MANAGER);
+    JivoChat::factory()->create([
+        'assigned_user_id' => $manager->id,
+        'status' => 'accepted',
+    ]);
+
+    $this->actingAs($manager)
+        ->get(route('chat.index'))
+        ->assertOk()
+        ->assertDontSee('<span class="badge">', false);
 });

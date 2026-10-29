@@ -51,6 +51,9 @@ class JivoChatService
      *      }|null,
      *      client: array{
      *          name: string,
+     *          phone: string,
+     *          email: string,
+     *          city: string,
      *          description: string,
      *          has_contacts: bool
      *      }|null,
@@ -77,7 +80,7 @@ class JivoChatService
                 'updated_at',
                 'meta',
             ])
-            ->with('client:id,name,description,has_contacts')
+            ->with('client:id,name,phone,email,city,description,has_contacts')
             ->with('assignedUser:id,name')
             ->withMax('messages', 'timestamp')
             ->with([
@@ -110,7 +113,7 @@ class JivoChatService
                  *      updated_at: string|null,
                  *      rating_pending: bool,
                  *      rating: array{value: string, comment: string|null}|null,
-                 *      client: array{name: string, description: string, has_contacts: bool}|null,
+                 *      client: array{name: string, phone: string, email: string, city: string, description: string, has_contacts: bool}|null,
                  *      assigned_user: array{name: string}|null
                  * } $data
                  */
@@ -118,8 +121,12 @@ class JivoChatService
                     'id' => $chat->id,
                     'jivo_chat_id' => $chat->jivo_chat_id,
                     'assigned_user_id' => $chat->assigned_user_id,
-                    'can_accept' => $chat->status === JivoChatStatus::Active->value
-                        && $chat->assigned_user_id === $user->id,
+                    'can_accept' => (
+                        ($chat->status === JivoChatStatus::Active->value
+                            && $chat->assigned_user_id === $user->id)
+                        || ($chat->status === JivoChatStatus::Offline->value
+                            && $chat->assigned_user_id === null)
+                    ) && $this->chatPolicy->accept($user, $chat) === true,
                     'department_id' => $chat->department_id,
                     'status' => $chat->status,
                     'url' => $chat->url,
@@ -152,6 +159,9 @@ class JivoChatService
                         : null,
                     'client' => $chat->client === null ? null : [
                         'name' => $chat->client->name,
+                        'phone' => $chat->client->phone,
+                        'email' => $chat->client->email,
+                        'city' => $chat->client->city,
                         'description' => $chat->client->description,
                         'has_contacts' => $chat->client->has_contacts,
                     ],
@@ -180,7 +190,7 @@ class JivoChatService
      *      url: string|null,
      *      channel_type: string|null,
      *      rating: null,
-     *      client: array{name: string, description: string, has_contacts: bool}|null,
+     *      client: array{name: string, phone: string, email: string, city: string, description: string, has_contacts: bool}|null,
      *      assigned_user: array{name: string}|null
      * }
      */
@@ -191,8 +201,9 @@ class JivoChatService
             ->whereIn('status', [
                 JivoChatStatus::Active->value,
                 JivoChatStatus::Accepted->value,
+                JivoChatStatus::Offline->value,
             ])
-            ->with('client:id,name,description,has_contacts')
+            ->with('client:id,name,phone,email,city,description,has_contacts')
             ->with('assignedUser:id,name')
             ->withMax('messages', 'timestamp')
             ->firstOrFail();
@@ -202,8 +213,12 @@ class JivoChatService
             'id' => $chat->id,
             'jivo_chat_id' => $chat->jivo_chat_id,
             'assigned_user_id' => $chat->assigned_user_id,
-            'can_accept' => $chat->status === JivoChatStatus::Active->value
-                && $chat->assigned_user_id === $user->id,
+            'can_accept' => (
+                ($chat->status === JivoChatStatus::Active->value
+                    && $chat->assigned_user_id === $user->id)
+                || ($chat->status === JivoChatStatus::Offline->value
+                    && $chat->assigned_user_id === null)
+            ) && $this->chatPolicy->accept($user, $chat) === true,
             'status' => $chat->status,
             'status_title' => JivoChatStatus::from($chat->status)
                 ->title($chat->assigned_user_id),
@@ -218,6 +233,9 @@ class JivoChatService
             'rating' => null,
             'client' => $chat->client === null ? null : [
                 'name' => $chat->client->name,
+                'phone' => $chat->client->phone,
+                'email' => $chat->client->email,
+                'city' => $chat->client->city,
                 'description' => $chat->client->description,
                 'has_contacts' => $chat->client->has_contacts,
             ],

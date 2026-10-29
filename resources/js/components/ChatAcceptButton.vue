@@ -18,7 +18,9 @@ function handleChatSelected(event: Event): void {
     const chat = (event as CustomEvent<Chat>).detail;
 
     chatId.value = chat.id;
-    canAccept.value = chat.can_accept && chat.status === 'active';
+    canAccept.value =
+        chat.can_accept &&
+        (chat.status === 'active' || chat.status === 'offline');
     accepted.value = chat.status === 'accepted';
     accepting.value = false;
     error.value = '';
