@@ -44,6 +44,28 @@ it('links notifications and action journal documentation from the overview', fun
         ->assertSee(route('docs.show', ['slug' => 'audit-log']));
 });
 
+it('renders and links the manual test suites with interactive checkboxes', function (): void {
+    $this->get(route('docs.show', ['slug' => 'testsuites']))
+        ->assertOk()
+        ->assertViewIs('docs')
+        ->assertSee('id="tc-bb-guest-01"', false)
+        ->assertSee('id="tc-bb-admin-01"', false)
+        ->assertSee('id="tc-bb-rop-01"', false)
+        ->assertSee('id="tc-bb-manager-01"', false)
+        ->assertSee('type="checkbox"', false)
+        ->assertDontSee('disabled', false)
+        ->assertSee('Быстрая навигация')
+        ->assertSee('Сбросить отметки')
+        ->assertSee('testsuites-progress-bar', false)
+        ->assertSee('data-page-slug="testsuites"', false)
+        ->assertSee('localStorage', false);
+
+    $this->get(route('docs.index'))
+        ->assertOk()
+        ->assertSee('Ручное тестирование')
+        ->assertSee(route('docs.show', ['slug' => 'testsuites']));
+});
+
 it('returns not found for an unknown documentation page', function (): void {
     $this->get(route('docs.show', ['slug' => 'unknown']))
         ->assertNotFound();

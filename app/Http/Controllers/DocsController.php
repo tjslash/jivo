@@ -56,6 +56,7 @@ class DocsController extends Controller
 
         return view('docs', [
             'title' => $page['title'],
+            'slug' => $slug,
             'html' => $this->documentation->render($page['path']),
             'navigation' => $this->navigation($slug),
         ]);

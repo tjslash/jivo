@@ -100,6 +100,125 @@ body {
     padding: 28px 34px 60px;
 }
 
+.testsuites-toolbar {
+    position: sticky;
+    z-index: 3;
+    top: 14px;
+    max-width: 920px;
+    margin-bottom: 12px;
+    padding: 14px 18px;
+    background: colors.$panel;
+    border: 1px solid colors.$border;
+    border-radius: 10px;
+    box-shadow: colors.$shadow;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.testsuites-progress {
+    min-width: 220px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 2px 8px;
+    color: colors.$muted;
+    font-size: 12px;
+
+    .testsuites-progress-count {
+        color: colors.$text;
+        font-size: 14px;
+    }
+
+    .testsuites-progress-track {
+        grid-column: 1 / -1;
+        height: 7px;
+        margin-top: 5px;
+        overflow: hidden;
+        background: #e2e8f0;
+        border-radius: 99px;
+    }
+
+    .testsuites-progress-bar {
+        display: block;
+        width: 0;
+        height: 100%;
+        background: #16a34a;
+        border-radius: inherit;
+        transition: width 180ms ease;
+    }
+}
+
+.testsuites-reset {
+    padding: 7px 11px;
+    color: colors.$muted;
+    background: transparent;
+    border: 1px solid colors.$border;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+
+    &:hover,
+    &:focus-visible {
+        color: colors.$text;
+        border-color: colors.$primary;
+    }
+}
+
+.testsuites-toc {
+    position: sticky;
+    z-index: 2;
+    top: 86px;
+    max-width: 920px;
+    margin-bottom: 12px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid colors.$border;
+    border-radius: 10px;
+    box-shadow: colors.$shadow;
+
+    .testsuites-toc-title {
+        margin-bottom: 7px;
+        color: colors.$muted;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    .testsuites-toc-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 3px 16px;
+    }
+
+    a {
+        min-width: 0;
+        overflow: hidden;
+        color: colors.$muted;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        &:hover {
+            color: colors.$primary;
+        }
+    }
+
+    .testsuites-toc-suite {
+        grid-column: 1 / -1;
+        margin-top: 5px;
+        color: colors.$text;
+        font-weight: 700;
+    }
+
+    .testsuites-toc-case {
+        padding-left: 12px;
+    }
+}
+
 .docs-article {
     background: colors.$panel;
     border: 1px solid colors.$border;
@@ -218,6 +337,56 @@ body {
     }
 }
 
+.testsuites-top {
+    display: block;
+    max-width: 920px;
+    margin-top: 14px;
+    color: colors.$muted;
+    font-size: 12px;
+    text-align: right;
+}
+
+@supports selector(label:has(input)) {
+    .docs-article label:has(input.manual-testcase-checkbox) {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 14px 0 24px;
+        padding: 10px 13px;
+        color: colors.$primary;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        transition:
+            background 180ms ease,
+            border-color 180ms ease,
+            color 180ms ease;
+
+        &:hover,
+        &:focus-within {
+            background: #dbeafe;
+            border-color: #93c5fd;
+        }
+
+        &.is-completed {
+            color: #166534;
+            background: #f0fdf4;
+            border-color: #86efac;
+        }
+
+        input {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            accent-color: #16a34a;
+            cursor: pointer;
+        }
+    }
+}
+
 @media (max-width: 768px) {
     .docs-shell {
         flex-direction: column;
@@ -239,5 +408,23 @@ body {
 
     .docs-article {
         padding: 18px 16px;
+    }
+
+    .testsuites-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .testsuites-toc {
+        position: sticky;
+        top: 132px;
+
+        .testsuites-toc-list {
+            grid-template-columns: 1fr;
+        }
+
+        .testsuites-toc-suite {
+            grid-column: auto;
+        }
     }
 }

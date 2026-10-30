@@ -30,6 +30,7 @@ class Documentation
             ['slug' => 'audit-log', 'title' => 'Журнал действий', 'path' => 'docs/pages/audit-log.md', 'admin_only' => false, 'section' => 'Общая документация'],
             ['slug' => 'bot', 'title' => 'AI-бот: принцип работы', 'path' => 'docs/pages/bot.md', 'admin_only' => false, 'section' => 'Общая документация'],
             ['slug' => 'code-quality', 'title' => 'Качество кода и тестирование', 'path' => 'docs/pages/code-quality.md', 'admin_only' => false, 'section' => 'Техническая документация'],
+            ['slug' => 'testsuites', 'title' => 'Ручное тестирование', 'path' => 'docs/pages/testsuites.md', 'admin_only' => false, 'section' => 'Техническая документация'],
             ['slug' => 'changelog', 'title' => 'История изменений', 'path' => 'docs/pages/changelog.md', 'admin_only' => false, 'section' => 'Техническая документация'],
             ['slug' => 'bot-admin-instructions', 'title' => 'Инструкция администратора AI-бота', 'path' => 'docs/pages/bot-admin-instructions.md', 'admin_only' => true, 'section' => 'Для администраторов'],
             ['slug' => 'bot-database', 'title' => 'Данные AI-бота', 'path' => 'docs/pages/bot-database.md', 'admin_only' => true, 'section' => 'Для администраторов'],
