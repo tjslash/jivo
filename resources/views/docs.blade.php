@@ -17,6 +17,9 @@
                 </div>
                 <nav class="docs-nav">
                     @foreach ($navigation as $item)
+                        @if ($item['section_title'])
+                            <div class="docs-nav-section">{{ $item['section'] }}</div>
+                        @endif
                         <a href="{{ $item['url'] }}" class="{{ $item['active'] ? 'active' : '' }}">
                             {{ $item['title'] }}
                         </a>

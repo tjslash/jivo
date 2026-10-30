@@ -12,6 +12,7 @@ use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Events\JivoMessageTyping;
 use App\Events\JivoMessageUnfinished;
+use App\Jobs\ProcessBotConversation;
 use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -116,6 +117,11 @@ class JivoWebhookProcessor
                         'recipient_user_id' => $assignee->id,
                         'channel_type' => $chatModel->channel_type,
                     ], departmentId: $chatModel->department_id);
+                } elseif ($chatModel->botSession()->exists()) {
+                    ProcessBotConversation::dispatch(
+                        $chatModel->id,
+                        is_string($message['text'] ?? null) ? $message['text'] : '',
+                    );
                 }
             }
 

@@ -8,6 +8,7 @@ use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Jobs\EscalateUnacceptedJivoChat;
 use App\Jobs\PersistAuditLog;
+use App\Jobs\ProcessBotConversation;
 use App\Logging\AuditLogger;
 use App\Models\Department;
 use App\Models\DistributionRule;
@@ -218,6 +219,74 @@ it('unassigns the chat after the configured number of repeated searches', functi
         fn (SmsNotification $notification): bool => $notification->templateSubject === NotificationTemplateSubject::UnansweredChatReminder,
     );
     Notification::assertNotSentTo($firstManager, TelegramNotification::class);
+});
+
+it('connects the bot after both assigned managers do not accept the chat', function (): void {
+    $department = Department::factory()->create([
+        'acceptance_timeout_seconds' => 45,
+        'manager_search_retries' => 1,
+    ]);
+    $firstManager = User::factory()->create(['status' => UserStatus::Available]);
+    $secondManager = User::factory()->create(['status' => UserStatus::Available]);
+    $department->users()->attach([$firstManager->id, $secondManager->id]);
+    $chat = JivoChat::factory()->create([
+        'department_id' => $department->id,
+        'status' => 'active',
+        'assigned_user_id' => $firstManager->id,
+        'meta' => [
+            'assignment_token' => $firstToken = Str::uuid()->toString(),
+            'escalation_retries' => 0,
+            'assignment_user_ids' => [$firstManager->id],
+        ],
+    ]);
+    $chat->messages()->create([
+        'jivo_chat_id' => $chat->jivo_chat_id,
+        'type' => 'TEXT',
+        'text' => 'Нужен погрузчик',
+        'direction' => JivoMessageDirection::Incoming,
+        'timestamp' => now()->timestamp,
+        'sender_id' => 'client',
+        'meta' => [],
+    ]);
+
+    Queue::fake([EscalateUnacceptedJivoChat::class, ProcessBotConversation::class]);
+    Event::fake([JivoMessageCreated::class, JivoChatListUpdated::class]);
+    Notification::fake();
+
+    (new EscalateUnacceptedJivoChat($chat->id, $firstManager->id, $firstToken))
+        ->handle(
+            app(DistributionRuleEngine::class),
+            app(JivoChatNotificationDispatcher::class),
+            app(AuditLogger::class),
+            app(JivoSystemMessageService::class),
+        );
+
+    $chat->refresh();
+    $secondAssignment = $chat->meta['assignment_token'];
+
+    expect($chat->assigned_user_id)->toBe($secondManager->id)
+        ->and($chat->status)->toBe('active');
+
+    (new EscalateUnacceptedJivoChat($chat->id, $secondManager->id, $secondAssignment))
+        ->handle(
+            app(DistributionRuleEngine::class),
+            app(JivoChatNotificationDispatcher::class),
+            app(AuditLogger::class),
+            app(JivoSystemMessageService::class),
+        );
+
+    $chat->refresh();
+
+    expect($chat->assigned_user_id)->toBeNull()
+        ->and($chat->status)->toBe('offline')
+        ->and($chat->messages()->where('direction', JivoMessageDirection::System)->pluck('text')->all())
+        ->toContain('К чату автоматически подключился бот');
+
+    Queue::assertPushed(
+        ProcessBotConversation::class,
+        fn (ProcessBotConversation $job): bool => $job->chatId === $chat->id
+            && $job->message === 'Нужен погрузчик',
+    );
 });
 
 it('does not reassign a chat that was accepted before its timeout', function (): void {
