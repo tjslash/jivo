@@ -277,11 +277,10 @@ class JivoChatProcessor
 
         $chat->touch();
 
+        $text = is_string($messageText) ? $messageText : '';
+
         if ($isNewChat) {
-            $assignee = $this->distributionRuleEngine->apply(
-                $chat,
-                is_string($messageText) ? $messageText : '',
-            );
+            $assignee = $this->distributionRuleEngine->apply($chat, $text);
 
             if ($assignee !== null) {
                 $chat->refresh();
@@ -289,9 +288,11 @@ class JivoChatProcessor
                     'recipient_user_id' => $assignee->id,
                     'channel_type' => $chat->channel_type,
                 ], departmentId: $chat->department_id);
-            } elseif ($isNewChat || $chat->botSession()->exists()) {
-                ProcessBotConversation::dispatch($chat->id, (string) ($messageText ?? ''));
+            } elseif ($text !== '') {
+                ProcessBotConversation::dispatch($chat->id, $text);
             }
+        } elseif ($text !== '' && $chat->isHandledByBot()) {
+            ProcessBotConversation::dispatch($chat->id, $text);
         }
 
         $this->auditLogger->record('message.received', $chat, [

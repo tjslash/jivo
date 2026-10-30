@@ -105,11 +105,10 @@ class JivoWebhookProcessor
                 ], departmentId: $chatModel->department_id);
             }
 
+            $text = is_string($message['text'] ?? null) ? $message['text'] : '';
+
             if ($chatModel->wasRecentlyCreated) {
-                $assignee = $this->distributionRuleEngine->apply(
-                    $chatModel,
-                    is_string($message['text'] ?? null) ? $message['text'] : '',
-                );
+                $assignee = $this->distributionRuleEngine->apply($chatModel, $text);
 
                 if ($assignee !== null) {
                     $chatModel->refresh();
@@ -117,12 +116,11 @@ class JivoWebhookProcessor
                         'recipient_user_id' => $assignee->id,
                         'channel_type' => $chatModel->channel_type,
                     ], departmentId: $chatModel->department_id);
-                } elseif ($chatModel->botSession()->exists()) {
-                    ProcessBotConversation::dispatch(
-                        $chatModel->id,
-                        is_string($message['text'] ?? null) ? $message['text'] : '',
-                    );
+                } elseif ($text !== '') {
+                    ProcessBotConversation::dispatch($chatModel->id, $text);
                 }
+            } elseif ($text !== '' && $chatModel->isHandledByBot()) {
+                ProcessBotConversation::dispatch($chatModel->id, $text);
             }
 
             $this->auditLogger->record('message.received', $chatModel, [
