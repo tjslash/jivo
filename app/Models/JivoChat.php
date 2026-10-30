@@ -124,6 +124,18 @@ class JivoChat extends Model
     }
 
     /**
+     * Определяет, должен ли бот продолжать диалог в этом чате.
+     *
+     * Бот отвечает, пока у чата есть его сессия, чат не закрыт и менеджер не назначен.
+     */
+    public function isHandledByBot(): bool
+    {
+        return $this->assigned_user_id === null
+            && $this->status !== JivoChatStatus::Closed->value
+            && $this->botSession()->exists();
+    }
+
+    /**
      * Ограничивает список чатов переданными фильтрами.
      *
      * @param  Builder<JivoChat>  $query  Построитель запроса чатов.
