@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\User;
+use App\Support\AccessControl;
+use Database\Seeders\AccessControlSeeder;
+
 it('renders profile documentation to visitors', function (): void {
     $this->get(route('docs.show', ['slug' => 'profile']))
         ->assertOk()
@@ -43,4 +47,25 @@ it('links notifications and action journal documentation from the overview', fun
 it('returns not found for an unknown documentation page', function (): void {
     $this->get(route('docs.show', ['slug' => 'unknown']))
         ->assertNotFound();
+});
+
+it('hides administrator bot documentation from visitors', function (): void {
+    $this->get(route('docs.show', ['slug' => 'bot-system-prompt']))
+        ->assertForbidden();
+
+    $this->get(route('docs.show', ['slug' => 'bot-tools-source']))
+        ->assertForbidden();
+});
+
+it('shows administrator bot documentation and sidebar entries to administrators', function (): void {
+    $this->seed(AccessControlSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $this->actingAs($administrator);
+
+    $this->get(route('docs.show', ['slug' => 'bot-admin-instructions']))
+        ->assertOk()
+        ->assertSee('Инструкция администратора по AI-боту')
+        ->assertSee('Для администраторов')
+        ->assertSee(route('docs.show', ['slug' => 'bot-knowledge-base']));
 });

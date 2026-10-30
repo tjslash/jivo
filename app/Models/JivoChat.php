@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -110,6 +111,16 @@ class JivoChat extends Model
     public function crmRequests(): HasMany
     {
         return $this->hasMany(CrmRequest::class, 'chat_id');
+    }
+
+    /**
+     * Возвращает состояние автоматического бота для чата.
+     *
+     * @return HasOne<BotSession, $this>
+     */
+    public function botSession(): HasOne
+    {
+        return $this->hasOne(BotSession::class, 'chat_id');
     }
 
     /**

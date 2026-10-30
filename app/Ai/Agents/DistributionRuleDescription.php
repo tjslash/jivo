@@ -13,6 +13,14 @@ class DistributionRuleDescription implements Agent, HasStructuredOutput
     use Promptable;
 
     /**
+     * Модель провайдера AI, используемая агентом.
+     */
+    public function model(): string
+    {
+        return 'deepseek/deepseek-v4-pro';
+    }
+
+    /**
      * Возвращает инструкции по преобразованию текста в правило распределения.
      */
     public function instructions(): string

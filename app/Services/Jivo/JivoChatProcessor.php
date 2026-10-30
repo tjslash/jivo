@@ -8,6 +8,7 @@ use App\Enums\JivoMessageStatus;
 use App\Events\JivoChatListUpdated;
 use App\Events\JivoMessageCreated;
 use App\Exceptions\JivoDeliveryException;
+use App\Jobs\ProcessBotConversation;
 use App\Logging\AuditLogger;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -288,6 +289,8 @@ class JivoChatProcessor
                     'recipient_user_id' => $assignee->id,
                     'channel_type' => $chat->channel_type,
                 ], departmentId: $chat->department_id);
+            } elseif ($isNewChat || $chat->botSession()->exists()) {
+                ProcessBotConversation::dispatch($chat->id, (string) ($messageText ?? ''));
             }
         }
 

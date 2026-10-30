@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\Docs\Documentation;
+use App\Support\AccessControl;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class DocsController extends Controller
@@ -47,6 +50,10 @@ class DocsController extends Controller
             abort(404);
         }
 
+        if ($page['admin_only'] && ! $this->isAdministrator()) {
+            abort(403);
+        }
+
         return view('docs', [
             'title' => $page['title'],
             'html' => $this->documentation->render($page['path']),
@@ -58,18 +65,40 @@ class DocsController extends Controller
      * Возвращает элементы навигации по документации.
      *
      * @param  string  $current  Слаг текущей страницы документации.
-     * @return list<array{title: string, url: string, active: bool}>
+     * @return list<array{title: string, url: string, active: bool, section: string, section_title: bool}>
      */
     private function navigation(string $current): array
     {
-        return array_map(function (array $page) use ($current): array {
+        $visiblePages = array_values(array_filter(
+            $this->documentation->pages(),
+            fn (array $page): bool => ! $page['admin_only'] || $this->isAdministrator(),
+        ));
+        $previousSection = null;
+
+        return array_map(function (array $page) use ($current, &$previousSection): array {
+            $sectionTitle = $page['section'] !== $previousSection;
+            $previousSection = $page['section'];
+
             return [
                 'title' => $page['title'],
                 'url' => $page['slug'] === 'index'
                     ? route('docs.index')
                     : route('docs.show', ['slug' => $page['slug']]),
                 'active' => $page['slug'] === $current,
+                'section' => $page['section'],
+                'section_title' => $sectionTitle,
             ];
-        }, $this->documentation->pages());
+        }, $visiblePages);
+    }
+
+    /**
+     * Проверяет право администратора на закрытые страницы документации.
+     */
+    private function isAdministrator(): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User
+            && AccessControl::hasPermission($user, 'settings.manage.all');
     }
 }

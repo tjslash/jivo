@@ -14,22 +14,29 @@ class Documentation
     /**
      * Возвращает список страниц документации.
      *
-     * @return list<array{slug: string, title: string, path: string}>
+     * @return list<array{slug: string, title: string, path: string, admin_only: bool, section: string}>
      */
     public function pages(): array
     {
         return [
-            ['slug' => 'index', 'title' => 'Обзор', 'path' => 'docs/index.md'],
-            ['slug' => 'technical-specifications', 'title' => 'Техническое задание', 'path' => 'docs/technical-specifications.md'],
-            ['slug' => 'oauth', 'title' => 'Авторизация через CRM', 'path' => 'docs/pages/oauth.md'],
-            ['slug' => 'chat', 'title' => 'Диалоги', 'path' => 'docs/pages/chat.md'],
-            ['slug' => 'jivo-integration', 'title' => 'Интеграция с Jivo', 'path' => 'docs/pages/jivo-integration.md'],
-            ['slug' => 'distribution-rules', 'title' => 'Распределение обращений', 'path' => 'docs/pages/distribution-rules.md'],
-            ['slug' => 'profile', 'title' => 'Профиль и настройки', 'path' => 'docs/pages/profile.md'],
-            ['slug' => 'notifications', 'title' => 'Уведомления о событиях', 'path' => 'docs/pages/notifications.md'],
-            ['slug' => 'audit-log', 'title' => 'Журнал действий', 'path' => 'docs/pages/audit-log.md'],
-            ['slug' => 'code-quality', 'title' => 'Качество кода и тестирование', 'path' => 'docs/pages/code-quality.md'],
-            ['slug' => 'changelog', 'title' => 'История изменений', 'path' => 'docs/pages/changelog.md'],
+            ['slug' => 'index', 'title' => 'Обзор', 'path' => 'docs/index.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'technical-specifications', 'title' => 'Техническое задание', 'path' => 'docs/technical-specifications.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'oauth', 'title' => 'Авторизация через CRM', 'path' => 'docs/pages/oauth.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'chat', 'title' => 'Диалоги', 'path' => 'docs/pages/chat.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'jivo-integration', 'title' => 'Интеграция с Jivo', 'path' => 'docs/pages/jivo-integration.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'distribution-rules', 'title' => 'Распределение обращений', 'path' => 'docs/pages/distribution-rules.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'profile', 'title' => 'Профиль и настройки', 'path' => 'docs/pages/profile.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'notifications', 'title' => 'Уведомления о событиях', 'path' => 'docs/pages/notifications.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'audit-log', 'title' => 'Журнал действий', 'path' => 'docs/pages/audit-log.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'bot', 'title' => 'AI-бот: принцип работы', 'path' => 'docs/pages/bot.md', 'admin_only' => false, 'section' => 'Общая документация'],
+            ['slug' => 'code-quality', 'title' => 'Качество кода и тестирование', 'path' => 'docs/pages/code-quality.md', 'admin_only' => false, 'section' => 'Техническая документация'],
+            ['slug' => 'changelog', 'title' => 'История изменений', 'path' => 'docs/pages/changelog.md', 'admin_only' => false, 'section' => 'Техническая документация'],
+            ['slug' => 'bot-admin-instructions', 'title' => 'Инструкция администратора AI-бота', 'path' => 'docs/pages/bot-admin-instructions.md', 'admin_only' => true, 'section' => 'Для администраторов'],
+            ['slug' => 'bot-database', 'title' => 'Данные AI-бота', 'path' => 'docs/pages/bot-database.md', 'admin_only' => true, 'section' => 'Для администраторов'],
+            ['slug' => 'bot-tools', 'title' => 'Инструменты AI-бота', 'path' => 'docs/pages/bot-tools.md', 'admin_only' => true, 'section' => 'Для администраторов'],
+            ['slug' => 'bot-system-prompt', 'title' => 'Инструкция для бота', 'path' => 'docs/ai/system_prompt.md', 'admin_only' => true, 'section' => 'Для администраторов'],
+            ['slug' => 'bot-tools-source', 'title' => 'Инструменты бота', 'path' => 'docs/ai/tools.md', 'admin_only' => true, 'section' => 'Для администраторов'],
+            ['slug' => 'bot-knowledge-base', 'title' => 'База знаний бота', 'path' => 'docs/ai/knowledge_base.md', 'admin_only' => true, 'section' => 'Для администраторов'],
         ];
     }
 
@@ -37,7 +44,7 @@ class Documentation
      * Находит страницу документации по слагу.
      *
      * @param  string  $slug  Слаг страницы документации.
-     * @return array{slug: string, title: string, path: string}|null
+     * @return array{slug: string, title: string, path: string, admin_only: bool, section: string}|null
      */
     public function find(string $slug): ?array
     {

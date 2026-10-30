@@ -97,13 +97,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
                     'chat_id' => $chat->id,
                 ]);
 
-                $this->markUnassigned($chat, $auditLogger, 'department_missing');
+                $this->markUnassigned($chat, $auditLogger, $systemMessageService, 'department_missing');
 
                 return $chat;
             }
 
             if ($retries >= $department->manager_search_retries) {
-                $this->markUnassigned($chat, $auditLogger, 'retry_limit_reached');
+                $this->markUnassigned($chat, $auditLogger, $systemMessageService, 'retry_limit_reached');
 
                 return $chat;
             }
@@ -111,7 +111,7 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
             $nextManager = $distributionRuleEngine->findNextAvailableManager($chat, $assignedUserIds);
 
             if ($nextManager === null) {
-                $this->markUnassigned($chat, $auditLogger, 'no_available_manager');
+                $this->markUnassigned($chat, $auditLogger, $systemMessageService, 'no_available_manager');
 
                 return $chat;
             }
@@ -164,11 +164,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
      *
      * @param  JivoChat  $chat  Чат, с которого снимается назначение.
      * @param  AuditLogger  $auditLogger  Логгер аудита.
+     * @param  JivoSystemMessageService  $systemMessageService  Сервис системных сообщений.
      * @param  string  $reason  Причина снятия назначения.
      */
     private function markUnassigned(
         JivoChat $chat,
         AuditLogger $auditLogger,
+        JivoSystemMessageService $systemMessageService,
         string $reason,
     ): void {
         $meta = $chat->meta ?? [];
@@ -185,5 +187,13 @@ class EscalateUnacceptedJivoChat implements ShouldQueue
             'reason' => $reason,
             'escalation_retries' => (int) ($meta['escalation_retries'] ?? 0),
         ], departmentId: $chat->department_id);
+        $systemMessageService->create($chat, 'К чату автоматически подключился бот');
+
+        $message = $chat->messages()
+            ->where('direction', 'incoming')
+            ->latest('id')
+            ->value('text');
+
+        ProcessBotConversation::dispatch($chat->id, is_string($message) ? $message : '');
     }
 }

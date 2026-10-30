@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'default' => 'deepseek',
+    'default' => 'openai-compatible',
     'default_for_images' => 'gemini',
     'default_for_audio' => 'openai',
     'default_for_transcription' => 'openai',
@@ -93,6 +93,7 @@ return [
         'deepseek' => [
             'driver' => 'deepseek',
             'key' => env('DEEPSEEK_API_KEY'),
+            'url' => env('DEEPSEEK_API_URL'),
         ],
 
         'eleven' => [
@@ -138,6 +139,7 @@ return [
             'driver' => 'openai-compatible',
             'url' => env('OPENAI_COMPATIBLE_URL'),
             'key' => env('OPENAI_COMPATIBLE_API_KEY'),
+            'response_format' => env('OPENAI_COMPATIBLE_RESPONSE_FORMAT', 'json_object'),
         ],
 
         'openrouter' => [
