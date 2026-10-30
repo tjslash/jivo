@@ -9,11 +9,20 @@ use Stringable;
 
 class GetKnowledgeBase extends SupportBotTool
 {
+    /**
+     * Возвращает описание инструмента.
+     */
     public function description(): Stringable|string
     {
         return 'Возвращает подтвержденные сведения компании по указанной теме.';
     }
 
+    /**
+     * Обрабатывает запрос на получение сведений из базы знаний.
+     *
+     * @param  Request  $request  Запрос с аргументами инструмента.
+     * @return Stringable|string JSON-строка с результатом поиска.
+     */
     public function handle(Request $request): Stringable|string
     {
         $arguments = $request->validate([

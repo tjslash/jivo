@@ -28,6 +28,8 @@ class ProcessBotConversation implements ShouldQueue
 
     /**
      * Запускает автономного бота для чата.
+     *
+     * @param  BotConversationService  $service  Сервис для обработки диалога ботом.
      */
     public function handle(BotConversationService $service): void
     {

@@ -17,6 +17,11 @@ use RuntimeException;
 
 class BotConversationService
 {
+    /**
+     * Инициализирует сервис для обработки диалогов с ботом.
+     *
+     * @param  AuditLogger  $auditLogger  Логгер аудита для записи событий бота.
+     */
     public function __construct(
         private readonly AuditLogger $auditLogger
     ) {}
@@ -24,7 +29,8 @@ class BotConversationService
     /**
      * Обрабатывает сообщение клиента в рамках сессии бота.
      *
-     * @throws RuntimeException
+     * @param  JivoChat  $chat  Чат, в котором происходит диалог с ботом.
+     * @param  string  $message  Сообщение клиента для обработки ботом.
      */
     public function respond(JivoChat $chat, string $message): void
     {
@@ -100,7 +106,10 @@ class BotConversationService
     /**
      * Формирует контекст запроса с текущим состоянием state machine.
      *
-     * @throws \JsonException
+     * @param  JivoChat  $chat  Чат, в котором происходит диалог с ботом.
+     * @param  BotSession  $session  Сессия бота для текущего чата.
+     * @param  string  $message  Сообщение клиента для обработки ботом.
+     * @return string Контекст запроса в формате JSON.
      */
     private function prompt(JivoChat $chat, BotSession $session, string $message): string
     {

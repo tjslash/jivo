@@ -11,11 +11,20 @@ use Stringable;
 
 class EscalateToHuman extends SupportBotTool
 {
+    /**
+     * Возвращает описание инструмента.
+     */
     public function description(): Stringable|string
     {
         return 'Передает диалог менеджеру при отсутствии подтвержденного ответа или по триггеру эскалации.';
     }
 
+    /**
+     * Обрабатывает запрос на эскалацию диалога к менеджеру.
+     *
+     * @param  Request  $request  Запрос с аргументами инструмента.
+     * @return Stringable|string JSON-строка с результатом эскалации.
+     */
     public function handle(Request $request): Stringable|string
     {
         $arguments = $request->validate([

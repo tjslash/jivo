@@ -9,11 +9,20 @@ use Stringable;
 
 class CheckContactExists extends SupportBotTool
 {
+    /**
+     * Возвращает описание инструмента.
+     */
     public function description(): Stringable|string
     {
         return 'Проверяет наличие контакта клиента в локальной CRM-синхронизации.';
     }
 
+    /**
+     * Обрабатывает запрос на проверку наличия контакта клиента.
+     *
+     * @param  Request  $request  Запрос с аргументами инструмента.
+     * @return Stringable|string JSON-строка с результатом проверки.
+     */
     public function handle(Request $request): Stringable|string
     {
         $arguments = $request->validate([

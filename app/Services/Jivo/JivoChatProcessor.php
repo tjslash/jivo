@@ -366,53 +366,6 @@ class JivoChatProcessor
     }
 
     /**
-     * Отправляет в Jivo сигнал набора текста ботом (BOT_TYPING).
-     *
-     * Сбой доставки не прерывает работу бота и только фиксируется в журнале.
-     *
-     * @param  JivoChat  $chat  Чат, в котором бот набирает ответ.
-     */
-    public function sendBotTyping(JivoChat $chat): void
-    {
-        $client = $chat->client;
-
-        if ($client === null) {
-            return;
-        }
-
-        $payload = [
-            'id' => uuid_create(),
-            'client_id' => (string) $client->jivo_client_id,
-            'chat_id' => (string) $chat->jivo_chat_id,
-            'event' => 'BOT_TYPING',
-        ];
-
-        if (! app()->environment('production')) {
-            return;
-        }
-
-        try {
-            $providerId = config('services.jivo.provider_id');
-            $botToken = config('services.jivo.bot_token');
-            $response = Http::connectTimeout(3)
-                ->timeout(5)
-                ->post("https://bot.jivosite.com/webhooks/{$providerId}/{$botToken}", $payload);
-
-            if (! $response->successful()) {
-                Log::channel('jivo')->warning('Jivo rejected BOT_TYPING', [
-                    'chat_id' => $chat->id,
-                    'status' => $response->status(),
-                ]);
-            }
-        } catch (ConnectionException $exception) {
-            Log::channel('jivo')->warning('Jivo BOT_TYPING request failed', [
-                'chat_id' => $chat->id,
-                'exception' => $exception->getMessage(),
-            ]);
-        }
-    }
-
-    /**
      * Отправляет исходящее сообщение через Chat API Jivo.
      *
      * @param  JivoChat  $chat  Чат, в который отправляется сообщение.

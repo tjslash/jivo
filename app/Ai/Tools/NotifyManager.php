@@ -12,11 +12,20 @@ use Stringable;
 
 class NotifyManager extends SupportBotTool
 {
+    /**
+     * Возвращает описание инструмента.
+     */
     public function description(): Stringable|string
     {
         return 'Фиксирует срочное уведомление менеджеру для претензий и сообщений о поломке.';
     }
 
+    /**
+     * Обрабатывает запрос на уведомление менеджера.
+     *
+     * @param  Request  $request  Запрос с аргументами инструмента.
+     * @return Stringable|string JSON-строка с результатом уведомления.
+     */
     public function handle(Request $request): Stringable|string
     {
         $arguments = $request->validate([

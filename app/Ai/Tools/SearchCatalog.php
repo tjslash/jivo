@@ -9,11 +9,20 @@ use Stringable;
 
 class SearchCatalog extends SupportBotTool
 {
+    /**
+     * Возвращает описание инструмента.
+     */
     public function description(): Stringable|string
     {
         return 'Ищет модели и характеристики только в утвержденном каталоге компании.';
     }
 
+    /**
+     * Обрабатывает запрос на поиск моделей в каталоге.
+     *
+     * @param  Request  $request  Запрос с аргументами инструмента.
+     * @return Stringable|string JSON-строка с результатом поиска.
+     */
     public function handle(Request $request): Stringable|string
     {
         $arguments = $request->validate([
