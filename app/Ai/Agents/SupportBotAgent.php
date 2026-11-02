@@ -79,15 +79,14 @@ class SupportBotAgent implements Agent, Conversational, HasProviderOptions, HasS
     {
         $prompt = file_get_contents(base_path('docs/ai/system_prompt.md'));
         $tools = file_get_contents(base_path('docs/ai/tools.md'));
-        $catalog = file_get_contents(base_path('docs/ai/catalog.md'));
 
-        if ($prompt === false || $tools === false || $catalog === false) {
+        if ($prompt === false || $tools === false) {
             throw new \RuntimeException('Не удалось загрузить инструкции AI-бота.');
         }
 
         return $prompt
             ."\n\n## Инструменты\n\n".$tools
-            ."\n\n## Каталог\n\n".$catalog
+            ."\n\nДанные каталога получай только через инструмент search_catalog.\n"
             ."\n\n## Формат ответа\n\n"
             .'Всегда возвращай только один JSON-объект без пояснений и markdown со всеми полями: '
             .'"reply" (string, текст клиенту, не пустой), '
