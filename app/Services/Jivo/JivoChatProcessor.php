@@ -18,6 +18,7 @@ use App\Services\Distribution\DistributionRuleEngine;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -363,6 +364,57 @@ class JivoChatProcessor
 
                 return;
             }
+        }
+    }
+
+    /**
+     * Отправляет в Jivo сигнал BOT_TYPING о том, что бот готовит ответ.
+     *
+     * @param  JivoChat  $chat  Чат, в котором бот готовит ответ.
+     */
+    public function sendBotTyping(JivoChat $chat): void
+    {
+        $client = $chat->client;
+
+        if ($client === null) {
+            return;
+        }
+
+        $payload = [
+            'event' => 'BOT_TYPING',
+            'id' => (string) Str::uuid(),
+            'client_id' => (string) $client->jivo_client_id,
+            'chat_id' => (string) $chat->jivo_chat_id,
+        ];
+
+        Log::channel('jivo')->info('Jivo Webhook Sending', [
+            'event' => $payload['event'],
+            'payload' => $payload,
+        ]);
+
+        if (! app()->environment('production')) {
+            return;
+        }
+
+        try {
+            $providerId = config('services.jivo.provider_id');
+            $botToken = config('services.jivo.bot_token');
+            $response = Http::connectTimeout(3)
+                ->timeout(5)
+                ->post("https://bot.jivosite.com/webhooks/{$providerId}/{$botToken}", $payload);
+
+            if (! $response->successful()) {
+                Log::channel('jivo')->warning('Jivo rejected BOT_TYPING', [
+                    'chat_id' => $chat->id,
+                    'status' => $response->status(),
+                    'response' => $response->body(),
+                ]);
+            }
+        } catch (ConnectionException $exception) {
+            Log::channel('jivo')->warning('Jivo BOT_TYPING delivery failed', [
+                'chat_id' => $chat->id,
+                'exception' => $exception->getMessage(),
+            ]);
         }
     }
 

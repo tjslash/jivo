@@ -10,6 +10,7 @@ use App\Logging\AuditLogger;
 use App\Models\BotSession;
 use App\Models\JivoChat;
 use App\Models\JivoMessage;
+use App\Services\Bot\BotTypingIndicator;
 use App\Services\Jivo\JivoChatProcessor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,9 +22,11 @@ class BotConversationService
      * Инициализирует сервис для обработки диалогов с ботом.
      *
      * @param  AuditLogger  $auditLogger  Логгер аудита для записи событий бота.
+     * @param  BotTypingIndicator  $typingIndicator  Индикатор набора текста ботом.
      */
     public function __construct(
-        private readonly AuditLogger $auditLogger
+        private readonly AuditLogger $auditLogger,
+        private readonly BotTypingIndicator $typingIndicator,
     ) {}
 
     /**
@@ -46,12 +49,16 @@ class BotConversationService
 
         $agent = new SupportBotAgent($chat, $this->auditLogger);
 
+        $typingToken = $this->typingIndicator->start($chat);
+
         try {
             $response = $agent
                 ->continueOrStart($session->conversation_id, $chat->client)
                 ->prompt($this->prompt($chat, $session, $message));
         } catch (\Throwable $e) {
             throw new RuntimeException('Ошибка при обработке сообщения ботом.', 0, $e);
+        } finally {
+            $this->typingIndicator->stop($typingToken);
         }
         $data = $response->toArray();
         $nextState = BotSessionState::tryFrom((string) ($data['state'] ?? ''));
