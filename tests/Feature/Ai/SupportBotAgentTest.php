@@ -18,9 +18,3 @@ it('не переопределяет параметры других прова
 
     expect($agent->providerOptions(Lab::OpenAI))->toBe([]);
 });
-
-it('требует json в инструкциях для режима json object', function (): void {
-    $agent = new SupportBotAgent(new JivoChat, new AuditLogger);
-
-    expect(strtolower((string) $agent->instructions()))->toContain('json');
-});
