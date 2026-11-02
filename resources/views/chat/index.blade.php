@@ -6,8 +6,10 @@
 
 @section('content')
     <section class="page active" id="chat-page">
-        <h1>Чаты</h1>
-        <div class="sub">Ваши диалоги с клиентами</div>
+        <div class="small-hide">
+            <h1>Чаты</h1>
+            <div class="sub">Ваши диалоги с клиентами</div>
+        </div>
 
         <div id="chat-filters-app"></div>
 
@@ -38,36 +40,36 @@
                                 Переписка с клиентом появится здесь
                             </div>
                         </div>
-                    </div>
-                    <div class="chat-action-menu" id="chat-action-menu">
-                        <button
-                            class="chat-action-menu-toggle"
-                            id="chat-action-menu-toggle"
-                            type="button"
-                            aria-label="Действия чата"
-                            aria-haspopup="true"
-                            aria-expanded="false"
-                            aria-controls="chat-actions"
-                        >
-                            ⋮
-                        </button>
-                        <div class="chat-actions" id="chat-actions">
-                            <div id="chat-accept-app"></div>
-                            <div id="chat-transfer-app"></div>
-                            <div
-                                id="chat-crm-app"
-                                data-store-url="{{ route('api.v1.chats.crm-requests.store', ['chat' => '__CHAT_ID__']) }}"
-                                data-status-url="{{ route('api.v1.chats.crm-requests.status', ['chat' => '__CHAT_ID__']) }}"
-                                data-crm-url="{{ config('services.crm.url') }}"
-                            ></div>
-                            <div
-                                id="chat-rating-request-app"
-                                data-request-url="{{ route('api.v1.chats.rating-request', ['chat' => '__CHAT_ID__']) }}"
-                            ></div>
-                            <div
-                                id="chat-close-app"
-                                data-close-url="{{ route('api.v1.chats.close', ['chat' => '__CHAT_ID__']) }}"
-                            ></div>
+                        <div class="chat-action-menu" id="chat-action-menu">
+                            <button
+                                class="chat-action-menu-toggle"
+                                id="chat-action-menu-toggle"
+                                type="button"
+                                aria-label="Действия чата"
+                                aria-haspopup="true"
+                                aria-expanded="false"
+                                aria-controls="chat-actions"
+                            >
+                                ⋮
+                            </button>
+                            <div class="chat-actions" id="chat-actions">
+                                <div id="chat-accept-app"></div>
+                                <div id="chat-transfer-app"></div>
+                                <div
+                                    id="chat-crm-app"
+                                    data-store-url="{{ route('api.v1.chats.crm-requests.store', ['chat' => '__CHAT_ID__']) }}"
+                                    data-status-url="{{ route('api.v1.chats.crm-requests.status', ['chat' => '__CHAT_ID__']) }}"
+                                    data-crm-url="{{ config('services.crm.url') }}"
+                                ></div>
+                                <div
+                                    id="chat-rating-request-app"
+                                    data-request-url="{{ route('api.v1.chats.rating-request', ['chat' => '__CHAT_ID__']) }}"
+                                ></div>
+                                <div
+                                    id="chat-close-app"
+                                    data-close-url="{{ route('api.v1.chats.close', ['chat' => '__CHAT_ID__']) }}"
+                                ></div>
+                            </div>
                         </div>
                     </div>
                 </div>
