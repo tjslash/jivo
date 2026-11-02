@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('audit-logs') }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Журнал действий</h1>

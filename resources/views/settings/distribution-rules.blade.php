@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('distribution-rules') }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Правила распределения</h1>

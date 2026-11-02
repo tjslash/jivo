@@ -8,3 +8,7 @@
         data-csrf-token="{{ csrf_token() }}"
     ></div>
 @endsection
+
+@section('navigation')
+    {{ Breadcrumbs::render('dashboard') }}
+@endsection

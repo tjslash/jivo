@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('profile') }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Профиль</h1>

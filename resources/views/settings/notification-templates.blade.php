@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('notification-settings') }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Настройки оповещений</h1>
