@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BotSession;
 use App\Models\Department;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -154,6 +155,39 @@ it('explains when an unassigned active chat is searching for a manager', functio
         ->assertJsonPath('data.0.last_message_at', null);
 });
 
+it('allows chat actions after acceptance or when the bot joins', function (): void {
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+    $waitingChat = JivoChat::factory()->create([
+        'accepted_at' => null,
+        'assigned_user_id' => null,
+        'status' => 'active',
+    ]);
+    $botHandledChat = JivoChat::factory()->create([
+        'accepted_at' => null,
+        'assigned_user_id' => null,
+        'status' => 'active',
+    ]);
+    BotSession::query()->create([
+        'chat_id' => $botHandledChat->id,
+        'state' => 'discovery',
+        'context' => [],
+    ]);
+    $acceptedChat = JivoChat::factory()->create([
+        'accepted_at' => now(),
+        'status' => 'accepted',
+    ]);
+
+    $response = $this->actingAs($administrator)
+        ->getJson(route('api.v1.chats.index'))
+        ->assertOk();
+    $chats = collect($response->json('data'))->keyBy('id');
+
+    expect($chats->get($waitingChat->id)['can_use_chat_actions'])->toBeFalse()
+        ->and($chats->get($botHandledChat->id)['can_use_chat_actions'])->toBeTrue()
+        ->and($chats->get($acceptedChat->id)['can_use_chat_actions'])->toBeTrue();
+});
+
 it('marks a chat waiting for assignment as available for acceptance', function (): void {
     $manager = User::factory()->create();
     $manager->assignRole(AccessControl::SALES_MANAGER);
@@ -186,6 +220,39 @@ it('returns only chats assigned to a manager', function (): void {
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $ownChat->id);
+});
+
+it('allows a sales manager to see chats from their department', function (): void {
+    $salesManager = User::factory()->create();
+    $salesManager->assignRole(AccessControl::SALES_MANAGER);
+    $department = Department::factory()->create(['rop_id' => $salesManager->id]);
+    $otherDepartment = Department::factory()->create();
+
+    $manager = User::factory()->create();
+    $manager->assignRole(AccessControl::MANAGER);
+    $department->users()->attach($manager);
+
+    $otherManager = User::factory()->create();
+    $otherManager->assignRole(AccessControl::MANAGER);
+    $otherDepartment->users()->attach($otherManager);
+
+    $departmentChat = JivoChat::factory()->create([
+        'assigned_user_id' => $manager->id,
+        'department_id' => $department->id,
+    ]);
+    JivoChat::factory()->create([
+        'assigned_user_id' => $otherManager->id,
+        'department_id' => $otherDepartment->id,
+    ]);
+
+    $this->actingAs($salesManager)
+        ->get(route('chat.index'))
+        ->assertOk();
+
+    $this->getJson(route('api.v1.chats.index'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $departmentChat->id);
 });
 
 it('shows the count of chats awaiting acceptance in the sidebar and topbar', function (): void {

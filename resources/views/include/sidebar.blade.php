@@ -8,7 +8,7 @@
             <span class="nav-icon" aria-hidden="true">🏠</span>
             <span class="txt">Дашборд</span>
         </a>
-        @can('chats.view.own')
+        @canany(collect(['chats.view.own', 'chats.view.department', 'chats.view.all']))
             <a href="{{ route('chat.index') }}" class="{{ request()->routeIs('chat.*') ? 'active' : '' }}">
                 <span class="nav-icon" aria-hidden="true">💬</span>
                 <span class="txt">Чаты</span>

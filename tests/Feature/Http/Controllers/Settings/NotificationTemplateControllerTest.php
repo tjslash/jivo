@@ -120,7 +120,7 @@ it('forbids department managers from managing service-wide notification template
         ->assertForbidden();
 });
 
-it('redirects guests to login before showing notification template settings', function (): void {
+it('redirects guests to the home page before showing notification template settings', function (): void {
     $this->get(route('settings.notification-templates.index'))
-        ->assertRedirect(route('login'));
+        ->assertRedirect('/');
 });

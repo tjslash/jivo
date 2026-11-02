@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 interface Chat {
     id: number;
     status: string;
+    can_use_chat_actions: boolean;
     rating_pending?: boolean;
 }
 
@@ -12,6 +13,7 @@ const props = defineProps<{
 }>();
 
 const selectedChatId = ref<number | null>(null);
+const canUseChatActions = ref(false);
 const chatClosed = ref(false);
 const ratingPending = ref(false);
 const closing = ref(false);
@@ -21,14 +23,32 @@ function handleChatSelected(event: Event): void {
     const chat = (event as CustomEvent<Chat>).detail;
 
     selectedChatId.value = chat.id;
+    canUseChatActions.value = chat.can_use_chat_actions;
     chatClosed.value = chat.status === 'closed';
     ratingPending.value = chat.rating_pending ?? false;
     closing.value = false;
     error.value = '';
 }
 
+function handleChatStateUpdated(event: Event): void {
+    const chat = (event as CustomEvent<Chat>).detail;
+
+    if (selectedChatId.value === chat.id) {
+        canUseChatActions.value = chat.can_use_chat_actions;
+    }
+}
+
+function handleChatAccepted(event: Event): void {
+    const { chatId } = (event as CustomEvent<{ chatId: number }>).detail;
+
+    if (selectedChatId.value === chatId) {
+        canUseChatActions.value = true;
+    }
+}
+
 function handleChatDeselected(): void {
     selectedChatId.value = null;
+    canUseChatActions.value = false;
     chatClosed.value = false;
     ratingPending.value = false;
     closing.value = false;
@@ -38,6 +58,7 @@ function handleChatDeselected(): void {
 async function closeChat(): Promise<void> {
     if (
         !selectedChatId.value ||
+        !canUseChatActions.value ||
         (chatClosed.value && !ratingPending.value) ||
         closing.value
     ) {
@@ -90,10 +111,14 @@ async function closeChat(): Promise<void> {
 onMounted(() => {
     window.addEventListener('chat-selected', handleChatSelected);
     window.addEventListener('chat-deselected', handleChatDeselected);
+    window.addEventListener('chat-state-updated', handleChatStateUpdated);
+    window.addEventListener('chat-accepted', handleChatAccepted);
 });
 onUnmounted(() => {
     window.removeEventListener('chat-selected', handleChatSelected);
     window.removeEventListener('chat-deselected', handleChatDeselected);
+    window.removeEventListener('chat-state-updated', handleChatStateUpdated);
+    window.removeEventListener('chat-accepted', handleChatAccepted);
 });
 </script>
 
@@ -103,7 +128,10 @@ onUnmounted(() => {
             class="btn small danger"
             type="button"
             :disabled="
-                !selectedChatId || (chatClosed && !ratingPending) || closing
+                !selectedChatId ||
+                !canUseChatActions ||
+                (chatClosed && !ratingPending) ||
+                closing
             "
             @click="closeChat"
         >

@@ -6,6 +6,7 @@ use App\Ai\Agents\SupportBotAgent;
 use App\Enums\BotSessionState;
 use App\Enums\JivoMessageDirection;
 use App\Enums\JivoMessageStatus;
+use App\Events\JivoChatListUpdated;
 use App\Logging\AuditLogger;
 use App\Models\BotSession;
 use App\Models\JivoChat;
@@ -46,6 +47,9 @@ class BotConversationService
             ['chat_id' => $chat->id],
             ['state' => BotSessionState::Discovery, 'context' => []],
         );
+        if ($session->wasRecentlyCreated) {
+            broadcast(new JivoChatListUpdated($chat->id));
+        }
 
         $agent = new SupportBotAgent($chat, $this->auditLogger);
 

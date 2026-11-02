@@ -55,7 +55,7 @@ Route::prefix('settings/access')->name('access.')->middleware(['auth', 'can:mana
         Route::put('{user}/role', [AccessControlController::class, 'assignUserRole'])->name('users.role');
     });
 });
-Route::prefix('chat')->name('chat.')->middleware(['auth', 'can:chats.view.own'])->group(function (): void {
+Route::prefix('chat')->name('chat.')->middleware(['auth', 'can:viewAny,App\Models\JivoChat'])->group(function (): void {
     Route::get('', [ChatController::class, 'index'])->name('index');
 });
 

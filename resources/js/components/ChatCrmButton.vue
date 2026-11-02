@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 interface Chat {
     id: number;
     jivo_chat_id: number;
+    can_use_chat_actions: boolean;
     client: {
         name: string | null;
         phone?: string | null;
@@ -134,6 +135,28 @@ function handleChatSelected(event: Event): void {
     void loadCrmStatus();
 }
 
+function handleChatStateUpdated(event: Event): void {
+    const updatedChat = (event as CustomEvent<Chat>).detail;
+
+    if (selectedChat.value?.id === updatedChat.id) {
+        selectedChat.value = {
+            ...selectedChat.value,
+            can_use_chat_actions: updatedChat.can_use_chat_actions,
+        };
+    }
+}
+
+function handleChatAccepted(event: Event): void {
+    const { chatId } = (event as CustomEvent<{ chatId: number }>).detail;
+
+    if (selectedChat.value?.id === chatId) {
+        selectedChat.value = {
+            ...selectedChat.value,
+            can_use_chat_actions: true,
+        };
+    }
+}
+
 function handleChatDeselected(): void {
     selectedChat.value = null;
     open.value = false;
@@ -146,7 +169,10 @@ function handleChatDeselected(): void {
 }
 
 function openModal(): void {
-    if (!selectedChat.value || crmStatus.value === 'sent') {
+    if (
+        !selectedChat.value?.can_use_chat_actions ||
+        crmStatus.value === 'sent'
+    ) {
         return;
     }
 
@@ -161,7 +187,11 @@ function closeModal(): void {
 }
 
 async function submit(): Promise<void> {
-    if (!selectedChat.value || submitting.value || crmStatus.value === 'sent') {
+    if (
+        !selectedChat.value?.can_use_chat_actions ||
+        submitting.value ||
+        crmStatus.value === 'sent'
+    ) {
         return;
     }
 
@@ -231,10 +261,14 @@ async function submit(): Promise<void> {
 onMounted(() => {
     window.addEventListener('chat-selected', handleChatSelected);
     window.addEventListener('chat-deselected', handleChatDeselected);
+    window.addEventListener('chat-state-updated', handleChatStateUpdated);
+    window.addEventListener('chat-accepted', handleChatAccepted);
 });
 onUnmounted(() => {
     window.removeEventListener('chat-selected', handleChatSelected);
     window.removeEventListener('chat-deselected', handleChatDeselected);
+    window.removeEventListener('chat-state-updated', handleChatStateUpdated);
+    window.removeEventListener('chat-accepted', handleChatAccepted);
 });
 </script>
 
@@ -246,6 +280,7 @@ onUnmounted(() => {
                 type="button"
                 :disabled="
                     !selectedChat ||
+                    !selectedChat.can_use_chat_actions ||
                     crmStatus === 'sent' ||
                     crmStatus === 'pending' ||
                     statusLoading
