@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\CatalogItem;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -10,7 +12,7 @@ use SimpleXMLElement;
 use Throwable;
 
 #[Signature('catalog:generate')]
-#[Description('Скачивает XML-фид top-stm.ru и генерирует docs/ai/catalog.md')]
+#[Description('Скачивает XML-фид top-stm.ru и синхронизирует таблицу catalog_items')]
 class GenerateCatalog extends Command
 {
     private const FEED_URL = 'https://top-stm.ru/xml/feedsTSnew.xml';
@@ -41,23 +43,22 @@ class GenerateCatalog extends Command
             return self::FAILURE;
         }
 
-        $markdown = "## Offers\n\n";
+        $syncedAt = now();
+        $rows = [];
         $count = 0;
 
         foreach ($xml->shop->offers->offer as $offer) {
-            $markdown .= $this->renderOffer($offer);
+            $rows[] = $this->mapOffer($offer, $syncedAt);
             $count++;
+
+            if (count($rows) >= 200) {
+                $this->store($rows);
+                $rows = [];
+            }
         }
 
-        $path = base_path('docs/ai/catalog.md');
-        $temporaryPath = $path.'.tmp';
-
-        if (file_put_contents($temporaryPath, $markdown) === false || ! rename($temporaryPath, $path)) {
-            @unlink($temporaryPath);
-            $this->error('Не удалось записать файл '.$path);
-
-            return self::FAILURE;
-        }
+        $this->store($rows);
+        CatalogItem::query()->where('synced_at', '<', $syncedAt)->delete();
 
         $this->info("Каталог обновлён, предложений: {$count}.");
 
@@ -65,28 +66,53 @@ class GenerateCatalog extends Command
     }
 
     /**
-     * Формирует Markdown-блок одного предложения.
+     * Сохраняет пачку предложений, обновляя существующие по offer_id.
+     *
+     * @param  list<array<string, mixed>>  $rows  Строки для сохранения.
+     */
+    private function store(array $rows): void
+    {
+        if ($rows !== []) {
+            CatalogItem::query()->upsert($rows, ['offer_id'], [
+                'url', 'price', 'currency', 'category_id', 'name', 'description',
+                'pictures', 'barcode', 'search_text', 'synced_at', 'updated_at',
+            ]);
+        }
+    }
+
+    /**
+     * Преобразует предложение фида в строку таблицы.
      *
      * @param  SimpleXMLElement  $offer  Элемент offer из фида.
-     * @return string Markdown-представление предложения.
+     * @param  CarbonInterface  $syncedAt  Время текущей синхронизации.
+     * @return array<string, mixed> Значения столбцов таблицы catalog_items.
      */
-    private function renderOffer(SimpleXMLElement $offer): string
+    private function mapOffer(SimpleXMLElement $offer, CarbonInterface $syncedAt): array
     {
-        $block = '### Offer ID: '.trim((string) $offer['id'])."\n\n";
-        $block .= '- **URL:** '.trim((string) $offer->url)."\n";
-        $block .= '- **Price:** '.trim((string) $offer->price)."\n";
-        $block .= '- **CurrencyId:** '.trim((string) $offer->currencyId)."\n";
-        $block .= '- **CategoryId:** '.trim((string) $offer->categoryId)."\n";
-        $block .= "- **Pictures:**\n";
+        $name = trim((string) $offer->name);
+        $description = trim(str_replace("\r\n", "\n", (string) $offer->description));
+        $pictures = [];
 
         foreach ($offer->picture as $picture) {
-            $block .= '    - '.trim((string) $picture)."\n";
+            $pictures[] = trim((string) $picture);
         }
 
-        $block .= '- **Name:** '.trim((string) $offer->name)."\n";
-        $block .= '- **Description:** '.trim(str_replace("\r\n", "\n", (string) $offer->description))."\n\n";
-        $block .= '- **Barcode:** '.trim((string) $offer->barcode)."\n\n";
+        $price = trim((string) $offer->price);
 
-        return $block;
+        return [
+            'offer_id' => trim((string) $offer['id']),
+            'url' => trim((string) $offer->url),
+            'price' => is_numeric($price) ? (int) round((float) $price) : null,
+            'currency' => trim((string) $offer->currencyId) ?: null,
+            'category_id' => trim((string) $offer->categoryId) ?: null,
+            'name' => $name,
+            'description' => $description,
+            'pictures' => json_encode($pictures, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'barcode' => trim((string) $offer->barcode) ?: null,
+            'search_text' => CatalogItem::buildSearchText($name, $description),
+            'synced_at' => $syncedAt,
+            'created_at' => $syncedAt,
+            'updated_at' => $syncedAt,
+        ];
     }
 }

@@ -13,6 +13,7 @@
 5. Доступны файлы [system_prompt.md](../ai/system_prompt.md), [tools.md](../ai/tools.md) и [knowledge_base.md](../ai/knowledge_base.md).
 6. В Jivo настроена отправка сообщений через Bot API.
 7. Настроено журналирование и сохранение заданий `PersistAuditLog`.
+8. Каталог товаров загружен в таблицу `catalog_items` командой `catalog:generate` (запускается каждые 3 часа). Каталог не добавляется в prompt: бот получает позиции через `search_catalog`. После первого развертывания выполните `php artisan migrate` и `php artisan catalog:generate`.
 
 После изменения конфигурации провайдеров очистите закэшированную конфигурацию:
 
