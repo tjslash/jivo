@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('test') }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Тестовый раздел</h1>

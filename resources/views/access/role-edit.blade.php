@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('roles-and-permissions.edit', $roleId) }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Роли и права доступа</h1>

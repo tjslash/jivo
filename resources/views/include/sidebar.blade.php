@@ -7,11 +7,6 @@
         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <span class="txt">Дашборд</span>
         </a>
-        @can('view', auth()->user())
-            <a href="{{ route('profile.index') }}" class="{{ request()->routeIs('profile.*') ? 'active' : '' }}">
-                <span class="txt">Профиль</span>
-            </a>
-        @endcan
         @can('chats.view.own')
             <a href="{{ route('chat.index') }}" class="{{ request()->routeIs('chat.*') ? 'active' : '' }}">
                 <span class="txt">Чаты</span>
@@ -20,9 +15,14 @@
                 @endif
             </a>
         @endcan
-        <!-- <a href="#" class="{{ request()->routeIs('stats') ? 'active' : '' }}">
-            <span class="txt">Статистика</span>
-        </a> -->
+        @can('view', auth()->user())
+            <a href="{{ route('profile.index') }}" class="{{ request()->routeIs('profile.*') ? 'active' : '' }}">
+                <span class="txt">Профиль</span>
+            </a>
+        @endcan
+        @hasanyrole('Администратор|РОП')
+            <div class="nav-section">Настройки</div>
+        @endhasanyrole
         @can('view-audit-logs')
             <a href="{{ route('audit-logs.index') }}" class="{{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
                 <span class="txt">Журнал действий</span>
@@ -53,9 +53,6 @@
                 <span class="txt">Виджет Jivo</span>
             </a>
         @endcan
-        <!-- <a href="#" class="{{ request()->routeIs('profile') ? 'active' : '' }}">
-            <span class="txt">Профиль</span>
-        </a> -->
     </nav>
     <div class="user">
         <b>{{ auth()->user()->name }}</b>

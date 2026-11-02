@@ -327,14 +327,15 @@ onUnmounted(() => {
             >
                 📍
             </button>
-            <button
+            <!-- Временно скрыто -->
+            <!--<button
                 class="tool"
                 type="button"
                 title="Стикер"
                 aria-label="Стикер"
             >
                 😊
-            </button>
+            </button>-->
         </div>
         <div class="composer-send">
             <input

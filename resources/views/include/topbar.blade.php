@@ -1,6 +1,8 @@
 <div class="topbar">
     <div class="crumbs">
-        jivo.itblag.ru / <b id="crumb">Дашборд</b>
+        @hasSection('navigation')
+            @yield('navigation')
+        @endif
     </div>
     <div class="actions">
         @if ($pendingAcceptanceChatCount > 0)

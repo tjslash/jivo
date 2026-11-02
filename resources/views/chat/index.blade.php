@@ -1,5 +1,9 @@
 @extends('layouts.index')
 
+@section('navigation')
+    {{ Breadcrumbs::render('chat') }}
+@endsection
+
 @section('content')
     <section class="page active">
         <h1>Чаты</h1>
