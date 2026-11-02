@@ -121,6 +121,73 @@ if (typeof document !== 'undefined') {
         }).mount(messages);
     }
 
+    const chatPage = document.querySelector<HTMLElement>('#chat-page');
+    const chatMobileBack =
+        document.querySelector<HTMLButtonElement>('#chat-mobile-back');
+
+    if (chatPage) {
+        const mobileChatMediaQuery = window.matchMedia('(max-width: 900px)');
+        const closeMobileDialog = (): void => {
+            chatPage.classList.remove('chat-mobile-dialog-open');
+        };
+        const openMobileDialog = (): void => {
+            if (mobileChatMediaQuery.matches) {
+                chatPage.classList.add('chat-mobile-dialog-open');
+            }
+        };
+        const handleMobileBackClick = (): void => {
+            closeMobileDialog();
+            window.dispatchEvent(new CustomEvent('chat-deselected'));
+        };
+        const handleViewportChange = (event: MediaQueryListEvent): void => {
+            if (!event.matches) {
+                closeMobileDialog();
+            }
+        };
+
+        window.addEventListener('chat-selected', openMobileDialog);
+        window.addEventListener('chat-deselected', closeMobileDialog);
+        chatMobileBack?.addEventListener('click', handleMobileBackClick);
+        mobileChatMediaQuery.addEventListener('change', handleViewportChange);
+    }
+
+    const chatActionMenu =
+        document.querySelector<HTMLElement>('#chat-action-menu');
+    const chatActionMenuToggle = document.querySelector<HTMLButtonElement>(
+        '#chat-action-menu-toggle',
+    );
+    const chatActions = document.querySelector<HTMLElement>('#chat-actions');
+
+    if (chatActionMenu && chatActionMenuToggle && chatActions) {
+        const closeChatActionMenu = (): void => {
+            chatActionMenu.classList.remove('is-open');
+            chatActionMenuToggle.setAttribute('aria-expanded', 'false');
+        };
+        const toggleChatActionMenu = (): void => {
+            const isOpen = chatActionMenu.classList.toggle('is-open');
+            chatActionMenuToggle.setAttribute('aria-expanded', String(isOpen));
+        };
+        const handleDocumentClick = (event: MouseEvent): void => {
+            if (
+                event.target instanceof Node &&
+                !chatActionMenu.contains(event.target)
+            ) {
+                closeChatActionMenu();
+            }
+        };
+        const handleDocumentKeydown = (event: KeyboardEvent): void => {
+            if (event.key === 'Escape') {
+                closeChatActionMenu();
+                chatActionMenuToggle.focus();
+            }
+        };
+
+        chatActionMenuToggle.addEventListener('click', toggleChatActionMenu);
+        chatActions.addEventListener('click', closeChatActionMenu);
+        document.addEventListener('click', handleDocumentClick);
+        document.addEventListener('keydown', handleDocumentKeydown);
+    }
+
     const accessRoles =
         document.querySelector<HTMLElement>('#access-roles-app');
 

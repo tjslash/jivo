@@ -218,6 +218,10 @@ function handleChatTransferred(event: Event): void {
     void loadChats(true, Math.max(currentPage.value, 1));
 }
 
+function handleChatDeselected(): void {
+    selectedChatId.value = null;
+}
+
 async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
     const requestId = ++chatListRequest;
     const pages = reset
@@ -313,6 +317,10 @@ async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
 }
 
 async function loadInitialChat(): Promise<void> {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+        return;
+    }
+
     const chatId = Number(props.initialChatId);
 
     if (
@@ -380,6 +388,7 @@ onMounted(() => {
     window.addEventListener('chat-closed', handleChatClosed);
     window.addEventListener('chat-accepted', handleChatAccepted);
     window.addEventListener('chat-transferred', handleChatTransferred);
+    window.addEventListener('chat-deselected', handleChatDeselected);
     void loadChats().then(loadInitialChat);
 });
 
@@ -393,6 +402,7 @@ onUnmounted(() => {
     window.removeEventListener('chat-closed', handleChatClosed);
     window.removeEventListener('chat-accepted', handleChatAccepted);
     window.removeEventListener('chat-transferred', handleChatTransferred);
+    window.removeEventListener('chat-deselected', handleChatDeselected);
 
     if (echoClient) {
         echoClient.leave(chatListChannel);

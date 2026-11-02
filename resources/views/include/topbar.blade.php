@@ -10,7 +10,7 @@
                 🔔 <span class="badge">{{ $pendingAcceptanceChatCount }}</span>
             </a>
         @endif
-        <a class="icon-btn" href="{{ route('profile.index') }}">
+        <a class="icon-btn topbar-profile-action" href="{{ route('profile.index') }}">
             👤 {{ auth()->user()->name }}
         </a>
         <form id="logout-form" action="{{ route('logout') }}" method="POST">
