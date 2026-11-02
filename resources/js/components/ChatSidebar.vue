@@ -6,6 +6,7 @@ interface Chat {
     jivo_chat_id: number;
     status: 'active' | 'accepted' | 'offline' | 'closed' | 'finished';
     status_title: string;
+    can_use_chat_actions: boolean;
     last_message_at: string | null;
     assigned_user_id: number | null;
     can_accept: boolean;
@@ -298,6 +299,11 @@ async function loadChats(reset = true, pagesToLoad = 1): Promise<void> {
                         },
                     }),
                 );
+                window.dispatchEvent(
+                    new CustomEvent('chat-state-updated', {
+                        detail: selectedChat,
+                    }),
+                );
             }
         }
     } catch {
@@ -424,10 +430,10 @@ onUnmounted(() => {
         </div>
         <section class="chat-group">
             <h2 class="chat-group-title">В работе</h2>
-            <div v-if="loading" class="text-muted px-3 py-2">
+            <div v-if="loading" class="text-muted chat-empty px-3 py-2">
                 Загрузка чатов...
             </div>
-            <div v-else-if="error" class="text-danger px-3 py-2">
+            <div v-else-if="error" class="text-danger chat-empty px-3 py-2">
                 Не удалось загрузить чаты.
                 <button
                     class="btn btn-link p-0"

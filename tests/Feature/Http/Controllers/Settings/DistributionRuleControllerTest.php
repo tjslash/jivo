@@ -139,5 +139,5 @@ it('prevents department managers from routing chats outside their department', f
 
 it('requires authentication to view distribution rules', function (): void {
     $this->get(route('settings.distribution-rules.index'))
-        ->assertRedirect(route('login'));
+        ->assertRedirect('/');
 });

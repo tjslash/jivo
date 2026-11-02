@@ -12,7 +12,7 @@ beforeEach(function (): void {
 });
 
 it('redirects guests and forbids users without journal permissions', function (): void {
-    $this->get(route('audit-logs.index'))->assertRedirect(route('login'));
+    $this->get(route('audit-logs.index'))->assertRedirect('/');
 
     $user = User::factory()->create();
 

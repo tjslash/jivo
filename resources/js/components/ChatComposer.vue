@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 interface Chat {
     id: number;
@@ -20,8 +20,13 @@ const props = defineProps<{
 }>();
 
 const chatId = ref<number | null>(null);
+const chatStatus = ref<Chat['status'] | null>(null);
 const text = ref('');
-const sending = ref(false);
+const sendingChatIds = ref(new Set<number>());
+const isSending = computed(
+    () => chatId.value !== null && sendingChatIds.value.has(chatId.value),
+);
+const isChatClosed = computed(() => chatStatus.value === 'closed');
 const error = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
 const fileAccept = ref('');
@@ -34,6 +39,7 @@ function handleChatSelected(event: Event): void {
     const chat = (event as CustomEvent<Chat>).detail;
 
     chatId.value = chat.id;
+    chatStatus.value = chat.status;
     error.value = '';
 
     const title = document.querySelector<HTMLElement>('#chatTitle');
@@ -44,7 +50,7 @@ function handleChatSelected(event: Event): void {
     const subtitle = document.querySelector<HTMLElement>('#chatSub');
     if (subtitle) {
         let textContent = chatChannelType(chat) || 'Переписка с клиентом';
-        textContent += ' • ' + chat.client?.description;
+        // textContent += ' • ' + chat.client?.description;
         textContent += ' • ' + chatAcceptedAt(chat);
         subtitle.textContent = textContent;
     }
@@ -52,6 +58,7 @@ function handleChatSelected(event: Event): void {
 
 function handleChatDeselected(): void {
     chatId.value = null;
+    chatStatus.value = null;
     text.value = '';
     error.value = '';
 
@@ -63,6 +70,15 @@ function handleChatDeselected(): void {
     const subtitle = document.querySelector<HTMLElement>('#chatSub');
     if (subtitle) {
         subtitle.textContent = 'Переписка с клиентом появится здесь';
+    }
+}
+
+function handleChatClosed(event: Event): void {
+    const { chatId: closedChatId } = (event as CustomEvent<{ chatId: number }>)
+        .detail;
+
+    if (chatId.value === closedChatId) {
+        chatStatus.value = 'closed';
     }
 }
 
@@ -97,17 +113,18 @@ async function sendMessage(
 ): Promise<void> {
     if (
         !chatId.value ||
-        sending.value ||
+        isChatClosed.value ||
+        sendingChatIds.value.has(chatId.value) ||
         (type === 'TEXT' && !text.value.trim()) ||
         (type !== 'TEXT' && type !== 'LOCATION' && !file)
     ) {
         return;
     }
 
-    sending.value = true;
+    const selectedChatId = chatId.value;
+    sendingChatIds.value.add(selectedChatId);
     error.value = '';
     const messageText = text.value.trim();
-    const selectedChatId = chatId.value;
     const formData = new FormData();
     formData.append('type', type);
     if (messageText) {
@@ -156,9 +173,11 @@ async function sendMessage(
             );
         }
 
-        text.value = '';
-        if (fileInput.value) {
-            fileInput.value.value = '';
+        if (chatId.value === selectedChatId) {
+            text.value = '';
+            if (fileInput.value) {
+                fileInput.value.value = '';
+            }
         }
         const payload = (await response.json().catch(() => null)) as {
             message_id?: number;
@@ -178,16 +197,22 @@ async function sendMessage(
                 detail: { chatId: selectedChatId },
             }),
         );
-        error.value =
-            exception instanceof Error
-                ? exception.message
-                : 'Не удалось отправить сообщение.';
+        if (chatId.value === selectedChatId) {
+            error.value =
+                exception instanceof Error
+                    ? exception.message
+                    : 'Не удалось отправить сообщение.';
+        }
     } finally {
-        sending.value = false;
+        sendingChatIds.value.delete(selectedChatId);
     }
 }
 
 function openFilePicker(type: 'PHOTO' | 'VIDEO' | 'DOCUMENT'): void {
+    if (!chatId.value || isChatClosed.value) {
+        return;
+    }
+
     selectedType.value = type;
     fileAccept.value =
         type === 'PHOTO' ? 'image/*' : type === 'VIDEO' ? 'video/*' : '*/*';
@@ -263,10 +288,12 @@ async function toggleVoiceRecording(): Promise<void> {
 onMounted(() => {
     window.addEventListener('chat-selected', handleChatSelected);
     window.addEventListener('chat-deselected', handleChatDeselected);
+    window.addEventListener('chat-closed', handleChatClosed);
 });
 onUnmounted(() => {
     window.removeEventListener('chat-selected', handleChatSelected);
     window.removeEventListener('chat-deselected', handleChatDeselected);
+    window.removeEventListener('chat-closed', handleChatClosed);
 });
 </script>
 
@@ -277,12 +304,14 @@ onUnmounted(() => {
             class="visually-hidden"
             type="file"
             :accept="fileAccept"
+            :disabled="!chatId || isChatClosed"
             @change="handleFileSelected"
         />
         <div class="composer-tools">
             <button
                 class="tool"
                 type="button"
+                :disabled="!chatId || isChatClosed"
                 title="Прикрепить файл"
                 aria-label="Прикрепить файл"
                 @click="openFilePicker('DOCUMENT')"
@@ -292,6 +321,7 @@ onUnmounted(() => {
             <button
                 class="tool"
                 type="button"
+                :disabled="!chatId || isChatClosed"
                 title="Фото"
                 aria-label="Фото"
                 @click="openFilePicker('PHOTO')"
@@ -301,6 +331,7 @@ onUnmounted(() => {
             <button
                 class="tool"
                 type="button"
+                :disabled="!chatId || isChatClosed"
                 :title="recording ? 'Остановить запись' : 'Голосовое'"
                 aria-label="Голосовое"
                 :class="{ recording }"
@@ -311,6 +342,7 @@ onUnmounted(() => {
             <button
                 class="tool"
                 type="button"
+                :disabled="!chatId || isChatClosed"
                 title="Видео"
                 aria-label="Видео"
                 @click="openFilePicker('VIDEO')"
@@ -327,30 +359,30 @@ onUnmounted(() => {
             >
                 📍
             </button>
-            <!-- Временно скрыто -->
-            <!--<button
+            <button
                 class="tool"
                 type="button"
                 title="Стикер"
+                v-if="false"
                 aria-label="Стикер"
             >
                 😊
-            </button>-->
+            </button>
         </div>
         <div class="composer-send">
             <input
                 v-model="text"
                 type="text"
                 class="message-input"
-                :disabled="!chatId || sending"
+                :disabled="!chatId || isChatClosed || isSending"
                 placeholder="Напишите сообщение..."
             />
             <button
                 type="submit"
                 class="btn primary"
-                :disabled="!chatId || !text.trim() || sending"
+                :disabled="!chatId || isChatClosed || !text.trim() || isSending"
             >
-                {{ sending ? 'Отправка...' : 'Отправить' }}
+                {{ isSending ? 'Отправка...' : 'Отправить' }}
             </button>
         </div>
         <div v-if="error" class="composer-error" role="alert">{{ error }}</div>

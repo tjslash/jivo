@@ -38,6 +38,7 @@ class JivoChatService
      *      id: int,
      *      jivo_chat_id: int,
      *      assigned_user_id: int|null,
+     *      can_use_chat_actions: bool,
      *      can_accept: bool,
      *      can_transfer: bool,
      *      department_id: int|null,
@@ -86,6 +87,7 @@ class JivoChatService
                 'updated_at',
                 'meta',
             ])
+            ->withExists('botSession')
             ->with('client:id,name,phone,email,city,description,has_contacts')
             ->with('assignedUser:id,name')
             ->withMax('messages', 'timestamp')
@@ -106,6 +108,7 @@ class JivoChatService
                  *      id: int,
                  *      jivo_chat_id: int,
                  *      assigned_user_id: int|null,
+                 *      can_use_chat_actions: bool,
                  *      can_accept: bool,
                  *      can_transfer: bool,
                  *      department_id: int|null,
@@ -128,6 +131,7 @@ class JivoChatService
                     'id' => $chat->id,
                     'jivo_chat_id' => $chat->jivo_chat_id,
                     'assigned_user_id' => $chat->assigned_user_id,
+                    'can_use_chat_actions' => $this->canUseChatActions($chat),
                     'can_accept' => (
                         ($chat->status === JivoChatStatus::Active->value
                             && $chat->assigned_user_id === $user->id)
@@ -191,6 +195,7 @@ class JivoChatService
      *      id: int,
      *      jivo_chat_id: int,
      *      assigned_user_id: int|null,
+     *      can_use_chat_actions: bool,
      *      can_accept: bool,
      *      can_transfer: bool,
      *      status: string,
@@ -214,6 +219,7 @@ class JivoChatService
             ])
             ->with('client:id,name,phone,email,city,description,has_contacts')
             ->with('assignedUser:id,name')
+            ->withExists('botSession')
             ->withMax('messages', 'timestamp')
             ->firstOrFail();
         $messageTimestamp = $chat->getAttribute('messages_max_timestamp');
@@ -222,6 +228,7 @@ class JivoChatService
             'id' => $chat->id,
             'jivo_chat_id' => $chat->jivo_chat_id,
             'assigned_user_id' => $chat->assigned_user_id,
+            'can_use_chat_actions' => $this->canUseChatActions($chat),
             'can_accept' => (
                 ($chat->status === JivoChatStatus::Active->value
                     && $chat->assigned_user_id === $user->id)
@@ -253,6 +260,17 @@ class JivoChatService
                 'name' => $chat->assignedUser->name,
             ],
         ];
+    }
+
+    /**
+     * Проверяет, принял ли чат менеджер или подключился бот.
+     */
+    private function canUseChatActions(JivoChat $chat): bool
+    {
+        return $chat->accepted_at !== null
+            || ($chat->assigned_user_id === null
+                && $chat->status !== JivoChatStatus::Closed->value
+                && (bool) $chat->getAttribute('bot_session_exists'));
     }
 
     /**

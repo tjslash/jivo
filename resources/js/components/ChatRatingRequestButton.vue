@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 
 interface Chat {
     id: number;
+    can_use_chat_actions: boolean;
 }
 
 const props = defineProps<{
@@ -10,26 +11,47 @@ const props = defineProps<{
 }>();
 
 const selectedChatId = ref<number | null>(null);
+const canUseChatActions = ref(false);
 const requesting = ref(false);
 const sent = ref(false);
 const error = ref('');
 
 function handleChatSelected(event: Event): void {
-    selectedChatId.value = (event as CustomEvent<Chat>).detail.id;
+    const chat = (event as CustomEvent<Chat>).detail;
+
+    selectedChatId.value = chat.id;
+    canUseChatActions.value = chat.can_use_chat_actions;
     requesting.value = false;
     sent.value = false;
     error.value = '';
 }
 
+function handleChatStateUpdated(event: Event): void {
+    const chat = (event as CustomEvent<Chat>).detail;
+
+    if (selectedChatId.value === chat.id) {
+        canUseChatActions.value = chat.can_use_chat_actions;
+    }
+}
+
+function handleChatAccepted(event: Event): void {
+    const { chatId } = (event as CustomEvent<{ chatId: number }>).detail;
+
+    if (selectedChatId.value === chatId) {
+        canUseChatActions.value = true;
+    }
+}
+
 function handleChatDeselected(): void {
     selectedChatId.value = null;
+    canUseChatActions.value = false;
     requesting.value = false;
     sent.value = false;
     error.value = '';
 }
 
 async function requestRating(): Promise<void> {
-    if (!selectedChatId.value || requesting.value) {
+    if (!selectedChatId.value || !canUseChatActions.value || requesting.value) {
         return;
     }
 
@@ -76,10 +98,14 @@ async function requestRating(): Promise<void> {
 onMounted(() => {
     window.addEventListener('chat-selected', handleChatSelected);
     window.addEventListener('chat-deselected', handleChatDeselected);
+    window.addEventListener('chat-state-updated', handleChatStateUpdated);
+    window.addEventListener('chat-accepted', handleChatAccepted);
 });
 onUnmounted(() => {
     window.removeEventListener('chat-selected', handleChatSelected);
     window.removeEventListener('chat-deselected', handleChatDeselected);
+    window.removeEventListener('chat-state-updated', handleChatStateUpdated);
+    window.removeEventListener('chat-accepted', handleChatAccepted);
 });
 </script>
 
@@ -88,7 +114,7 @@ onUnmounted(() => {
         <button
             class="btn small"
             type="button"
-            :disabled="!selectedChatId || requesting"
+            :disabled="!selectedChatId || !canUseChatActions || requesting"
             @click="requestRating"
         >
             {{

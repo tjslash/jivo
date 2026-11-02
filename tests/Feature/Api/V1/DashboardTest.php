@@ -193,6 +193,7 @@ it('opens an active chat by id and hides chats outside the manager scope', funct
     $otherManager = User::factory()->create();
     $otherManager->assignRole(AccessControl::MANAGER);
     $chat = JivoChat::factory()->create([
+        'accepted_at' => null,
         'assigned_user_id' => $manager->id,
         'status' => 'active',
     ]);
@@ -205,7 +206,8 @@ it('opens an active chat by id and hides chats outside the manager scope', funct
         ->getJson(route('api.v1.chats.active-summary', ['chat' => $chat]))
         ->assertOk()
         ->assertJsonPath('data.id', $chat->id)
-        ->assertJsonPath('data.status', 'active');
+        ->assertJsonPath('data.status', 'active')
+        ->assertJsonPath('data.can_use_chat_actions', false);
 
     $this->getJson(route('api.v1.chats.active-summary', [
         'chat' => JivoChat::query()
