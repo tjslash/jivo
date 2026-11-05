@@ -68,5 +68,8 @@
         <div style="margin-top: 5px;">
             <a href="{{ route('docs.index') }}" class="muted">Документация</a>
         </div>
+        <div style="margin-top: 5px;">
+            <a href="https://forms.yandex.ru/u/6ac32934902902d5015bd69a/" class="muted" target="_blank">Ошибки, идеи и предложения</a>
+        </div>
     </div>
 </aside>
