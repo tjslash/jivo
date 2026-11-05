@@ -1,4 +1,4 @@
-name: jivo-production
+name: ${COMPOSE_PROJECT_NAME:-jivo-production}
 
 x-app-environment: &app-environment
     DB_CONNECTION: mysql
