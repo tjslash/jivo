@@ -39,3 +39,16 @@ it('rejects unsupported operators and malformed employee values', function (): v
         ],
     ]))->toThrow(InvalidArgumentException::class, 'от 1 до 5');
 });
+
+it('rejects channels that are not defined in the channel enum', function (): void {
+    $validator = new DistributionRuleValidator;
+
+    foreach (['equals', 'contains'] as $operator) {
+        expect(fn () => $validator->validate([
+            'match' => 'all',
+            'items' => [
+                ['field' => 'channel', 'operator' => $operator, 'value' => 'avi'],
+            ],
+        ]))->toThrow(InvalidArgumentException::class, 'неизвестный канал');
+    }
+});

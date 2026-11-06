@@ -87,7 +87,7 @@ it('applies the first matching rule by priority and evaluates chat and employee 
         'conditions' => [
             'match' => 'all',
             'items' => [
-                ['field' => 'channel', 'operator' => 'contains', 'value' => 'avi'],
+                ['field' => 'channel', 'operator' => 'contains', 'value' => 'avito'],
             ],
         ],
         'actions' => [
@@ -204,6 +204,57 @@ it('skips an unavailable employee and continues to the next matching rule', func
 
     expect($chat->department_id)->toBe($availableDepartment->id)
         ->and($chat->assigned_user_id)->toBe($availableEmployee->id);
+});
+
+it('assigns chats to the best available employee across all departments when target department is not specified', function (): void {
+    Queue::fake([EscalateUnacceptedJivoChat::class]);
+
+    $firstDepartment = Department::factory()->create();
+    $secondDepartment = Department::factory()->create();
+    $thirdDepartment = Department::factory()->create();
+
+    $multiDepartmentEmployee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+    $loadedEmployee = User::factory()->create([
+        'status' => UserStatus::Available,
+    ]);
+
+    $firstDepartment->users()->attach($multiDepartmentEmployee);
+    $thirdDepartment->users()->attach($multiDepartmentEmployee);
+    $secondDepartment->users()->attach($loadedEmployee);
+
+    JivoChat::factory()->create([
+        'assigned_user_id' => $loadedEmployee->id,
+        'department_id' => $secondDepartment->id,
+        'status' => 'active',
+    ]);
+
+    DistributionRule::factory()->create([
+        'conditions' => [
+            'match' => 'all',
+            'items' => [
+                ['field' => 'channel', 'operator' => 'equals', 'value' => 'avito'],
+            ],
+        ],
+        'actions' => [
+            'department_id' => null,
+            'user_id' => null,
+        ],
+        'priority' => 1,
+        'is_active' => true,
+    ]);
+
+    $chat = JivoChat::factory()->create([
+        'status' => 'active',
+        'channel_type' => 'avito',
+    ]);
+
+    $assignee = app(DistributionRuleEngine::class)->apply($chat, 'Вопрос по доставке');
+
+    expect($assignee?->id)->toBe($multiDepartmentEmployee->id)
+        ->and($chat->fresh()->assigned_user_id)->toBe($multiDepartmentEmployee->id)
+        ->and($chat->fresh()->department_id)->toBe(min($firstDepartment->id, $thirdDepartment->id));
 });
 
 it('marks the new-chat notification for queued after-commit delivery', function (): void {

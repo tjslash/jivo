@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\ChatChannel;
 use App\Enums\ChatListPeriod;
 use App\Enums\JivoChatStatus;
 use App\Models\JivoChat;
@@ -27,7 +28,7 @@ class ChatListRequest extends FormRequest
     {
         return [
             'status' => ['nullable', Rule::enum(JivoChatStatus::class)],
-            'channel' => ['nullable', 'string', 'max:100'],
+            'channel' => ['nullable', Rule::enum(ChatChannel::class)],
             'period' => ['nullable', Rule::enum(ChatListPeriod::class)],
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],

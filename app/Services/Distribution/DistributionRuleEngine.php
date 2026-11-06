@@ -68,13 +68,19 @@ class DistributionRuleEngine
             }
 
             $actions = $rule->actions ?? [];
-            $targetDepartmentId = filter_var($actions['department_id'] ?? null, FILTER_VALIDATE_INT);
+            $rawTargetDepartmentId = $actions['department_id'] ?? null;
+            $targetDepartmentId = $rawTargetDepartmentId === null
+                ? null
+                : filter_var($rawTargetDepartmentId, FILTER_VALIDATE_INT);
             $targetUserId = $actions['user_id'] ?? null;
 
             if (
-                $targetDepartmentId === false
-                || $targetDepartmentId < 1
-                || Department::query()->whereKey($targetDepartmentId)->doesntExist()
+                $targetDepartmentId !== null
+                && (
+                    $targetDepartmentId === false
+                    || $targetDepartmentId < 1
+                    || Department::query()->whereKey($targetDepartmentId)->doesntExist()
+                )
             ) {
                 Log::warning('Пропущено правило распределения без действующего целевого отдела.', [
                     'distribution_rule_id' => $rule->id,
@@ -97,8 +103,16 @@ class DistributionRuleEngine
             }
 
             $candidates = User::query()
-                ->whereHas('departments', fn (Builder $query) => $query->whereKey($targetDepartmentId))
+                ->when(
+                    $targetDepartmentId !== null,
+                    fn (Builder $query) => $query->whereHas(
+                        'departments',
+                        fn (Builder $query) => $query->whereKey($targetDepartmentId),
+                    ),
+                    fn (Builder $query) => $query->whereHas('departments'),
+                )
                 ->when($targetUserId !== null, fn (Builder $query) => $query->whereKey($targetUserId))
+                ->with('departments:id')
                 ->withCount([
                     'assignedChats as active_chats_count' => fn (Builder $query) => $query
                         ->whereIn('status', [
@@ -117,6 +131,7 @@ class DistributionRuleEngine
             $ratingAverages = $this->averageRatingsFor($candidateIds);
             $matchingCandidates = $candidates
                 ->filter(function (User $candidate) use ($chat, $conditions, $ratingAverages, $targetDepartmentId, $topic): bool {
+                    $resolvedDepartmentId = $targetDepartmentId ?? $this->resolveDepartmentIdForCandidate($candidate);
                     $context = [
                         'channel' => $chat->channel_type ?: $chat->channel_id,
                         'topic' => $topic,
@@ -125,7 +140,7 @@ class DistributionRuleEngine
                         'employee_load' => (int) $candidate->getAttribute('active_chats_count'),
                         'employee_status' => $candidate->status->value,
                         'employee_rating' => $ratingAverages[$candidate->id] ?? null,
-                        'department' => (int) $targetDepartmentId,
+                        'department' => $resolvedDepartmentId,
                     ];
 
                     return $candidate->status === UserStatus::Available
@@ -150,7 +165,18 @@ class DistributionRuleEngine
             });
 
             $assignee = $matchingCandidates[0];
-            $department = Department::query()->findOrFail($targetDepartmentId);
+            $selectedDepartmentId = $targetDepartmentId ?? $this->resolveDepartmentIdForCandidate($assignee);
+
+            if ($selectedDepartmentId === null) {
+                Log::warning('Пропущено правило распределения без доступного отдела у выбранного сотрудника.', [
+                    'distribution_rule_id' => $rule->id,
+                    'selected_user_id' => $assignee->id,
+                ]);
+
+                continue;
+            }
+
+            $department = Department::query()->findOrFail($selectedDepartmentId);
             $assignmentToken = Str::uuid()->toString();
             $meta = $chat->meta ?? [];
             $meta['escalation_retries'] = 0;
@@ -159,7 +185,7 @@ class DistributionRuleEngine
             $wasAssigned = $chat->assigned_user_id !== null;
 
             $chat->update([
-                'department_id' => (int) $targetDepartmentId,
+                'department_id' => $selectedDepartmentId,
                 'assigned_user_id' => $assignee->id,
                 'meta' => $meta,
             ]);
@@ -178,7 +204,7 @@ class DistributionRuleEngine
                 'candidate_count' => count($matchingCandidates),
                 'active_chats_count' => (int) $assignee->getAttribute('active_chats_count'),
                 'average_rating' => $ratingAverages[$assignee->id] ?? null,
-            ], departmentId: (int) $targetDepartmentId);
+            ], departmentId: $selectedDepartmentId);
 
             EscalateUnacceptedJivoChat::dispatch(
                 $chat->id,
@@ -287,6 +313,22 @@ class DistributionRuleEngine
         ], departmentId: $chat->department_id);
 
         return $assignee;
+    }
+
+    /**
+     * Возвращает отдел сотрудника с минимальным идентификатором.
+     *
+     * @param  User  $candidate  Сотрудник, для которого выбирается отдел.
+     */
+    private function resolveDepartmentIdForCandidate(User $candidate): ?int
+    {
+        $departmentId = $candidate->departments
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->sort()
+            ->first();
+
+        return $departmentId !== null ? (int) $departmentId : null;
     }
 
     /**

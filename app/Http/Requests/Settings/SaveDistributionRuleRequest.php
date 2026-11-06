@@ -39,7 +39,8 @@ class SaveDistributionRuleRequest extends FormRequest
             'conditions' => ['required', 'array'],
             'actions' => ['required', 'array:department_id,user_id'],
             'actions.department_id' => [
-                'required',
+                'present',
+                'nullable',
                 'integer',
                 Rule::exists('departments', 'id')->whereNull('deleted_at'),
             ],

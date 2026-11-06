@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { chatChannelOptions } from '@/lib/chatChannels';
 
 interface ChatFilters {
     status: string;
@@ -90,9 +91,13 @@ onUnmounted(() => {
             @change="dispatchFilters"
         >
             <option value="">Все каналы</option>
-            <option value="avito">Авито</option>
-            <option value="drom">Дром.ру</option>
-            <option value="widget">Сайт</option>
+            <option
+                v-for="option in chatChannelOptions()"
+                :key="option.value"
+                :value="option.value"
+            >
+                {{ option.label }}
+            </option>
         </select>
         <select
             v-model="period"

@@ -92,6 +92,16 @@ it('filters the API list by status, channel, and period', function (): void {
         ->assertJsonPath('data.0.id', $matchingChat->id);
 });
 
+it('rejects an unknown channel in the API list filter', function (): void {
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+
+    $this->actingAs($administrator)
+        ->getJson(route('api.v1.chats.index', ['channel' => 'telegram']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('channel');
+});
+
 it('searches chats by client name, phone, and message text', function (): void {
     $administrator = User::factory()->create();
     $administrator->assignRole(AccessControl::ADMINISTRATOR);
