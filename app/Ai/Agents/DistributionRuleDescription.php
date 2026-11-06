@@ -2,6 +2,7 @@
 
 namespace App\Ai\Agents;
 
+use App\Enums\ChatChannel;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Ai\Contracts\Agent;
@@ -25,15 +26,19 @@ class DistributionRuleDescription implements Agent, HasStructuredOutput
      */
     public function instructions(): string
     {
-        return <<<'INSTRUCTIONS'
+        $channels = implode(', ', array_column(ChatChannel::cases(), 'value'));
+
+        return <<<INSTRUCTIONS
             Преобразуй запрос пользователя в черновик правила распределения чатов.
             Возвращай только данные, соответствующие заданной схеме. Не придумывай
             идентификаторы отделов и сотрудников: выбирай их только из переданного
             списка. Условия объединяй И (all), если пользователь явно не указал ИЛИ.
             Используй только перечисленные поля и операторы. Статусы сотрудников:
-            available, pause, vacation, sick. Если требование нельзя выразить
+            available, pause, vacation, sick. Каналы обращений: {$channels}; для
+            условия channel используй только эти значения. Если требование нельзя выразить
             поддерживаемыми условиями, укажи его в объяснении и не создавай
-            неподтверждённое условие. Не активируй и не сохраняй правило.
+            неподтверждённое условие. Если требуется назначение в любой отдел,
+            укажи actions.department_id = null. Не активируй и не сохраняй правило.
             INSTRUCTIONS;
     }
 
@@ -71,7 +76,7 @@ class DistributionRuleDescription implements Agent, HasStructuredOutput
                     ->required(),
             ])->required(),
             'actions' => $schema->object(fn (JsonSchema $schema): array => [
-                'department_id' => $schema->integer()->required(),
+                'department_id' => $schema->integer()->nullable()->required(),
                 'user_id' => $schema->integer()->nullable()->required(),
             ])->required(),
             'priority' => $schema->integer()->min(1)->max(1000000)->required(),

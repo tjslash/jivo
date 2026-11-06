@@ -2,6 +2,7 @@
 
 namespace App\Services\Distribution;
 
+use App\Enums\ChatChannel;
 use App\Enums\UserStatus;
 use InvalidArgumentException;
 
@@ -76,6 +77,10 @@ class DistributionRuleValidator
             }
 
             $field = $condition['field'];
+
+            if ($field === 'channel' && ChatChannel::tryFrom($value) === null) {
+                throw new InvalidArgumentException('Выбран неизвестный канал обращения.');
+            }
 
             if ($field === 'employee_load' && filter_var($value, FILTER_VALIDATE_INT) === false) {
                 throw new InvalidArgumentException('Загрузка сотрудника должна быть целым числом.');

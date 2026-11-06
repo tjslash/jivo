@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ChatChannel;
 use App\Enums\JivoChatStatus;
 use App\Models\JivoChat;
 use App\Models\JivoClient;
@@ -29,9 +30,9 @@ class JivoChatFactory extends Factory
             ]),
             'channel_id' => fake()->numerify('########'),
             'channel_type' => fake()->randomElement([
-                'widget',
-                'drom',
-                'avito',
+                ChatChannel::Widget->value,
+                ChatChannel::Drom->value,
+                ChatChannel::Avito->value,
             ]),
             'url' => fake()->url(),
             'status' => fake()->randomElement([

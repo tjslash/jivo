@@ -85,3 +85,23 @@ it('rejects a response that references an unavailable department', function (): 
     ], new Collection([availableRuleDepartment()])))
         ->toThrow(InvalidArgumentException::class, 'AI выбрал отдел, недоступный текущему пользователю.');
 });
+
+it('accepts a response with assignment to any department', function (): void {
+    $parser = new DistributionRuleAiResponseParser(
+        new DistributionRuleParser(new DistributionRuleValidator),
+    );
+
+    $parsed = $parser->parse([
+        'name' => 'Свободное распределение',
+        'conditions' => [
+            'match' => 'all',
+            'items' => [['field' => 'city', 'operator' => 'equals', 'value' => 'Москва']],
+        ],
+        'actions' => ['department_id' => null, 'user_id' => null],
+        'priority' => 1,
+        'explanation' => 'Использовать общий подбор сотрудника.',
+    ], new Collection([availableRuleDepartment()]));
+
+    expect($parsed['actions']['department_id'])->toBeNull()
+        ->and($parsed['actions']['user_id'])->toBeNull();
+});

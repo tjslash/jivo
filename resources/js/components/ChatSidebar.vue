@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { chatChannelLabel } from '@/lib/chatChannels';
 
 interface Chat {
     id: number;
@@ -95,16 +96,7 @@ function chatDescription(chat: Chat): string {
 }
 
 function chatChannelType(chat: Chat): string {
-    switch (chat.channel_type) {
-        case 'avito':
-            return 'Авито';
-        case 'drom':
-            return 'Дром.ру';
-        case 'widget':
-            return 'Сайт';
-        default:
-            return chat.channel_type || 'Чат Jivo';
-    }
+    return chatChannelLabel(chat.channel_type);
 }
 
 function chatStatusClass(chat: Chat): string {

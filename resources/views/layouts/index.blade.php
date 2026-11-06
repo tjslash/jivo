@@ -8,7 +8,7 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
     </head>
     <body>
-        <div class="app" id="app">
+        <div class="app" id="app" data-chat-channels="{{ json_encode(\App\Enums\ChatChannel::options(), JSON_UNESCAPED_UNICODE) }}">
             @include('include.sidebar')
             <div class="main">
                 @include('include.topbar')

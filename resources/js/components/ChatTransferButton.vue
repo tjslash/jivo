@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
+import { chatChannelLabel } from '@/lib/chatChannels';
 import {
     transfer as transferChatRoute,
     transferOptions as transferOptionsRoute,
@@ -180,16 +181,7 @@ async function transferChat(): Promise<void> {
 }
 
 function formatChatChannel(channelType: string | null): string {
-    switch (channelType) {
-        case 'avito':
-            return 'Авито';
-        case 'drom':
-            return 'Дром.ру';
-        case 'widget':
-            return 'Сайт';
-        default:
-            return channelType || 'Jivo';
-    }
+    return chatChannelLabel(channelType, 'Jivo');
 }
 
 onMounted(() => {

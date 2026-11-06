@@ -137,6 +137,67 @@ it('prevents department managers from routing chats outside their department', f
     $this->assertDatabaseCount('distribution_rules', 0);
 });
 
+it('allows administrators to create a rule with assignment to any department', function (): void {
+    $this->seed(AccessControlSeeder::class);
+
+    $administrator = User::factory()->create();
+    $administrator->assignRole(AccessControl::ADMINISTRATOR);
+
+    $this->actingAs($administrator)
+        ->postJson(route('settings.distribution-rules.store'), [
+            'name' => 'Глобальный автоподбор',
+            'department_id' => null,
+            'conditions' => [
+                'match' => 'all',
+                'items' => [
+                    ['field' => 'channel', 'operator' => 'equals', 'value' => 'avito'],
+                ],
+            ],
+            'actions' => [
+                'department_id' => null,
+                'user_id' => null,
+            ],
+            'is_active' => true,
+            'priority' => 3,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('rule.actions.department_id', null);
+
+    $rule = DistributionRule::query()->firstOrFail();
+
+    expect($rule->actions['department_id'])->toBeNull()
+        ->and($rule->actions['user_id'])->toBeNull();
+});
+
+it('prevents department managers from routing chats to any department without explicit target', function (): void {
+    $this->seed(AccessControlSeeder::class);
+
+    $salesManager = User::factory()->create();
+    $salesManager->assignRole(AccessControl::SALES_MANAGER);
+    $ownDepartment = Department::factory()->for($salesManager, 'rop')->create();
+
+    $this->actingAs($salesManager)
+        ->postJson(route('settings.distribution-rules.store'), [
+            'name' => 'Общий автоподбор',
+            'department_id' => $ownDepartment->id,
+            'conditions' => [
+                'match' => 'all',
+                'items' => [
+                    ['field' => 'channel', 'operator' => 'equals', 'value' => 'avito'],
+                ],
+            ],
+            'actions' => [
+                'department_id' => null,
+                'user_id' => null,
+            ],
+            'is_active' => true,
+            'priority' => 5,
+        ])
+        ->assertForbidden();
+
+    $this->assertDatabaseCount('distribution_rules', 0);
+});
+
 it('requires authentication to view distribution rules', function (): void {
     $this->get(route('settings.distribution-rules.index'))
         ->assertRedirect('/');

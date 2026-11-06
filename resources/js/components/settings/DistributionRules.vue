@@ -8,6 +8,7 @@ import {
     update as updateDistributionRuleRoute,
 } from '@/routes/settings/distribution-rules';
 import { errorText, requestAccess } from '@/components/access/access-control';
+import { chatChannelLabel, chatChannelOptions } from '@/lib/chatChannels';
 
 type ConditionField =
     | 'channel'
@@ -37,7 +38,7 @@ interface DistributionRule {
         items: RuleCondition[];
     };
     actions: {
-        department_id: number;
+        department_id: number | null;
         user_id: number | null;
     };
     is_active: boolean;
@@ -88,12 +89,24 @@ const aiExplanation = ref('');
 const aiSource = ref<'ai' | 'fallback' | null>(null);
 const draft = ref<RuleDraft>(newDraft());
 
-const targetEmployees = computed(() =>
-    employees.value.filter(
+const targetEmployees = computed(() => {
+    if (draft.value.actions.department_id === null) {
+        const uniqueEmployees = new Map<number, Employee>();
+
+        for (const employee of employees.value) {
+            if (!uniqueEmployees.has(employee.id)) {
+                uniqueEmployees.set(employee.id, employee);
+            }
+        }
+
+        return Array.from(uniqueEmployees.values());
+    }
+
+    return employees.value.filter(
         (employee) =>
             employee.department_id === draft.value.actions.department_id,
-    ),
-);
+    );
+});
 
 const fieldLabels: Record<ConditionField, string> = {
     channel: 'Канал',
@@ -128,7 +141,13 @@ function newDraft(): RuleDraft {
         ai_description: null,
         conditions: {
             match: 'all',
-            items: [{ field: 'channel', operator: 'equals', value: '' }],
+            items: [
+                {
+                    field: 'channel',
+                    operator: 'equals',
+                    value: defaultConditionValue('channel'),
+                },
+            ],
         },
         actions: {
             department_id: null,
@@ -235,7 +254,7 @@ function addCondition(): void {
     draft.value.conditions.items.push({
         field: 'channel',
         operator: 'equals',
-        value: '',
+        value: defaultConditionValue('channel'),
     });
 }
 
@@ -247,23 +266,38 @@ function removeCondition(index: number): void {
     draft.value.conditions.items.splice(index, 1);
 }
 
+function defaultConditionValue(field: ConditionField): string {
+    if (field === 'channel') {
+        return chatChannelOptions()[0]?.value ?? '';
+    }
+
+    return field === 'employee_load'
+        ? '0'
+        : field === 'employee_rating'
+          ? '1'
+          : '';
+}
+
 function updateConditionField(condition: RuleCondition): void {
-    condition.value =
-        condition.field === 'employee_load'
-            ? '0'
-            : condition.field === 'employee_rating'
-              ? '1'
-              : '';
+    condition.value = defaultConditionValue(condition.field);
 }
 
 function departmentName(departmentId: number | null): string {
+    if (departmentId === null) {
+        return 'Любой отдел';
+    }
+
     return (
         departments.value.find((department) => department.id === departmentId)
-            ?.name ?? 'Не выбран'
+            ?.name ?? 'Отдел не найден'
     );
 }
 
 function conditionValue(condition: RuleCondition): string {
+    if (condition.field === 'channel') {
+        return chatChannelLabel(condition.value, condition.value);
+    }
+
     if (condition.field === 'department') {
         return departmentName(Number(condition.value));
     }
@@ -594,6 +628,19 @@ onMounted(() => {
                             <option value="sick">Больничный</option>
                         </select>
                         <select
+                            v-else-if="condition.field === 'channel'"
+                            v-model="condition.value"
+                            aria-label="Канал обращения"
+                        >
+                            <option
+                                v-for="option in chatChannelOptions()"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                        <select
                             v-else-if="condition.field === 'department'"
                             v-model="condition.value"
                             aria-label="Отдел сотрудника"
@@ -627,15 +674,13 @@ onMounted(() => {
                                     : '1'
                             "
                             :placeholder="
-                                condition.field === 'channel'
-                                    ? 'Например, avito'
-                                    : condition.field === 'topic'
-                                      ? 'Фрагмент текста обращения'
-                                      : condition.field === 'city'
-                                        ? 'Город'
-                                        : condition.field === 'region'
-                                          ? 'Область'
-                                          : ''
+                                condition.field === 'topic'
+                                    ? 'Фрагмент текста обращения'
+                                    : condition.field === 'city'
+                                      ? 'Город'
+                                      : condition.field === 'region'
+                                        ? 'Область'
+                                        : ''
                             "
                             aria-label="Значение условия"
                             required
@@ -666,12 +711,11 @@ onMounted(() => {
                     <label class="distribution-rule-field">
                         Направить в отдел
                         <select
-                            v-model.number="draft.actions.department_id"
-                            required
+                            v-model="draft.actions.department_id"
                             @change="draft.actions.user_id = null"
                         >
-                            <option :value="null" disabled>
-                                Выберите отдел
+                            <option v-if="canManageAll" :value="null">
+                                Любой отдел
                             </option>
                             <option
                                 v-for="department in departments"
@@ -687,7 +731,11 @@ onMounted(() => {
                         Сотрудник
                         <select v-model="draft.actions.user_id">
                             <option :value="null">
-                                Автоматически: наименее загруженный доступный
+                                {{
+                                    draft.actions.department_id === null
+                                        ? 'Автоматически: лучший доступный среди всех отделов'
+                                        : 'Автоматически: наименее загруженный доступный'
+                                }}
                             </option>
                             <option
                                 v-for="employee in targetEmployees"

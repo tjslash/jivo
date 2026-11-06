@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { chatChannelLabel } from '@/lib/chatChannels';
 
 interface DashboardChat {
     id: number;
@@ -75,16 +76,7 @@ function statusLabel(status: string): string {
 }
 
 function channelLabel(channel: string | null): string {
-    switch (channel) {
-        case 'avito':
-            return 'Авито';
-        case 'drom':
-            return 'Дром.ру';
-        case 'widget':
-            return 'Сайт';
-        default:
-            return channel ?? '—';
-    }
+    return chatChannelLabel(channel, '—');
 }
 
 function formatLastMessage(timestamp: string | null): string {

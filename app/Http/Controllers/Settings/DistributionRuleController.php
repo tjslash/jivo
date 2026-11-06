@@ -64,6 +64,8 @@ class DistributionRuleController extends Controller
             ->map(function (DistributionRule $rule): array {
                 $conditions = $rule->conditions ?? [];
                 $actions = $rule->actions ?? [];
+                $targetDepartmentId = filter_var($actions['department_id'] ?? null, FILTER_VALIDATE_INT);
+                $targetUserId = filter_var($actions['user_id'] ?? null, FILTER_VALIDATE_INT);
 
                 return [
                     'id' => $rule->id,
@@ -75,8 +77,12 @@ class DistributionRuleController extends Controller
                         'items' => $conditions['items'] ?? [],
                     ],
                     'actions' => [
-                        'department_id' => (int) ($actions['department_id'] ?? 0),
-                        'user_id' => isset($actions['user_id']) ? (int) $actions['user_id'] : null,
+                        'department_id' => $targetDepartmentId !== false && $targetDepartmentId > 0
+                            ? $targetDepartmentId
+                            : null,
+                        'user_id' => $targetUserId !== false && $targetUserId > 0
+                            ? $targetUserId
+                            : null,
                     ],
                     'is_active' => $rule->is_active,
                     'priority' => $rule->priority,
@@ -142,6 +148,15 @@ class DistributionRuleController extends Controller
             return response()->json([
                 'message' => 'Не удалось подготовить список отделов для AI.',
             ], 500);
+        }
+
+        if (
+            ($proposal['actions']['department_id'] ?? null) === null
+            && ! $canManageAll
+        ) {
+            throw ValidationException::withMessages([
+                'description' => 'Только администратор может направлять обращения в любой отдел.',
+            ]);
         }
 
         return response()->json([
@@ -245,14 +260,30 @@ class DistributionRuleController extends Controller
             $data['department_id'],
         ]);
 
+        $targetDepartmentId = $data['actions']['department_id'];
+        $employeeId = $data['actions']['user_id'] ?? null;
+
+        if ($targetDepartmentId === null) {
+            Gate::forUser($user)->authorize('assignToAnyDepartment', DistributionRule::class);
+
+            if (
+                $employeeId !== null
+                && ! User::query()->whereKey($employeeId)->whereHas('departments')->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'actions.user_id' => 'Выбранный сотрудник не состоит ни в одном отделе.',
+                ]);
+            }
+
+            return;
+        }
+
         /** @var Department $targetDepartment */
-        $targetDepartment = Department::query()->findOrFail($data['actions']['department_id']);
+        $targetDepartment = Department::query()->findOrFail($targetDepartmentId);
         Gate::forUser($user)->authorize('manageDepartment', [
             DistributionRule::class,
             $targetDepartment,
         ]);
-
-        $employeeId = $data['actions']['user_id'] ?? null;
 
         if (
             $employeeId !== null

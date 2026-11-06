@@ -97,4 +97,14 @@ class DistributionRulePolicy
                 && $department->rop_id === $user->id
             );
     }
+
+    /**
+     * Проверяет, может ли пользователь направлять обращения в любой отдел.
+     *
+     * @param  User  $user  Пользователь, выполняющий изменение.
+     */
+    public function assignToAnyDepartment(User $user): bool
+    {
+        return AccessControl::hasPermission($user, 'settings.manage.all');
+    }
 }

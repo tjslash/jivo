@@ -18,7 +18,7 @@ class DistributionRuleAiResponseParser
      *
      * @param  mixed  $response  Структурированный ответ SDK либо JSON-строка.
      * @param  Collection<int, Department>  $departments  Отделы, доступные пользователю.
-     * @return array{name: string, conditions: array{match: string, items: list<array{field: string, operator: string, value: string}>}, actions: array{department_id: int, user_id: int|null}, priority: int, explanation: string}
+     * @return array{name: string, conditions: array{match: string, items: list<array{field: string, operator: string, value: string}>}, actions: array{department_id: int|null, user_id: int|null}, priority: int, explanation: string}
      *
      * @throws InvalidArgumentException Если ответ не соответствует поддерживаемой модели правила.
      */
@@ -44,17 +44,24 @@ class DistributionRuleAiResponseParser
         $departmentId = $data['actions']['department_id'] ?? null;
         $userId = $data['actions']['user_id'] ?? null;
 
-        if (! is_int($departmentId) || ! $departments->contains('id', $departmentId)) {
+        if (
+            $departmentId !== null
+            && (! is_int($departmentId) || ! $departments->contains('id', $departmentId))
+        ) {
             throw new InvalidArgumentException('AI выбрал отдел, недоступный текущему пользователю.');
         }
 
         if ($userId !== null) {
-            $department = $departments->firstWhere('id', $departmentId);
+            if (! is_int($userId)) {
+                throw new InvalidArgumentException('AI выбрал сотрудника с некорректным идентификатором.');
+            }
 
             if (
-                ! is_int($userId)
-                || ! $department instanceof Department
-                || ! $department->users->contains('id', $userId)
+                $departmentId !== null
+                && (
+                    ! ($department = $departments->firstWhere('id', $departmentId)) instanceof Department
+                    || ! $department->users->contains('id', $userId)
+                )
             ) {
                 throw new InvalidArgumentException('AI выбрал сотрудника, который не состоит в целевом отделе.');
             }

@@ -22,7 +22,7 @@ class DistributionRuleDescriptionService
      *
      * @param  string  $description  Естественно-языковое описание правила.
      * @param  Collection<int, Department>  $departments  Отделы, доступные пользователю.
-     * @return array{name: string, conditions: array{match: string, items: list<array{field: string, operator: string, value: string}>}, actions: array{department_id: int, user_id: int|null}, priority: int, explanation: string, source: string}
+     * @return array{name: string, conditions: array{match: string, items: list<array{field: string, operator: string, value: string}>}, actions: array{department_id: int|null, user_id: int|null}, priority: int, explanation: string, source: string}
      *
      * @throws InvalidArgumentException Если AI-ответ некорректен, а резервный разбор не подходит.
      * @throws JsonException Если список доступных отделов не сериализуется.
