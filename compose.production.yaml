@@ -92,6 +92,28 @@ services:
                 condition: service_healthy
         init: true
 
+    scheduler:
+        image: ${IMAGE_NAME:-ghcr.io/ltd-stm-dv/jivo}:${IMAGE_TAG:?Set IMAGE_TAG in .deploy.env}
+        restart: unless-stopped
+        env_file:
+            - .env
+        environment: *app-environment
+        command:
+            - php
+            - artisan
+            - schedule:work
+            - --no-interaction
+        volumes:
+            - app-storage:/var/www/html/storage
+        depends_on:
+            app:
+                condition: service_healthy
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        init: true
+
     mysql:
         image: mysql:8.4
         restart: unless-stopped
