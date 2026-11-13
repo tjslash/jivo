@@ -74,6 +74,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Validate Compose project name
+        env:
+          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
+        run: |
+          if [[ ! "$COMPOSE_PROJECT_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+            echo "Set COMPOSE_PROJECT_NAME to a lowercase Docker Compose project name in this GitHub Environment."
+            exit 1
+          fi
+
       - name: Set lowercase image name
         run: echo "IMAGE_NAME=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
 
@@ -87,7 +96,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GIT_TOKEN }}
 
-      - name: Build and publish production image
+      - name: Build and publish image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -103,7 +112,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Upload production Compose and Nginx config
+      - name: Upload Compose and Nginx config
         uses: appleboy/scp-action@v1.0.0
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -120,31 +129,45 @@ jobs:
           IMAGE_NAME: ${{ env.IMAGE_NAME }}
           IMAGE_TAG: ${{ github.sha }}-${{ inputs.environment }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          envs: IMAGE_NAME,IMAGE_TAG,DEPLOY_PATH
+          envs: IMAGE_NAME,IMAGE_TAG,DEPLOY_PATH,COMPOSE_PROJECT_NAME
           script: |
             set -eu
 
             cd "$DEPLOY_PATH"
 
             if [ ! -f .env ] || [ ! -f .deploy.env ] || [ ! -f mysql-root-password ] || [ ! -f compose.production.yaml ]; then
-              echo "Production configuration is missing in $DEPLOY_PATH"
+              echo "Deployment configuration is missing in $DEPLOY_PATH"
+              exit 1
+            fi
+
+            case "$COMPOSE_PROJECT_NAME" in
+              ''|*[!a-z0-9_-]*|[!a-z0-9]*)
+                echo "Invalid COMPOSE_PROJECT_NAME: $COMPOSE_PROJECT_NAME"
+                exit 1
+                ;;
+            esac
+
+            PREVIOUS_COMPOSE_PROJECT_NAME="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .deploy.env | head -n 1)"
+            if [ -n "$PREVIOUS_COMPOSE_PROJECT_NAME" ] && [ "$PREVIOUS_COMPOSE_PROJECT_NAME" != "$COMPOSE_PROJECT_NAME" ]; then
+              echo "COMPOSE_PROJECT_NAME differs from the value recorded in .deploy.env"
               exit 1
             fi
 
             PREVIOUS_IMAGE_TAG="$(sed -n 's/^IMAGE_TAG=//p' .deploy.env | head -n 1)"
 
-            export IMAGE_NAME IMAGE_TAG
-            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml pull
-            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --wait --wait-timeout 120 mysql redis
-            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml run --rm --no-deps app php artisan migrate --force
-            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
+            export IMAGE_NAME IMAGE_TAG COMPOSE_PROJECT_NAME
+            docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml pull
+            docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --wait --wait-timeout 120 mysql redis
+            docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml run --rm --no-deps app php artisan migrate --force
+            docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
 
-            printf 'IMAGE_NAME=%s\nIMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$IMAGE_NAME" "$IMAGE_TAG" "$PREVIOUS_IMAGE_TAG" > .deploy.env.tmp
+            printf 'COMPOSE_PROJECT_NAME=%s\nIMAGE_NAME=%s\nIMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$COMPOSE_PROJECT_NAME" "$IMAGE_NAME" "$IMAGE_TAG" "$PREVIOUS_IMAGE_TAG" > .deploy.env.tmp
             mv .deploy.env.tmp .deploy.env
 
-            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml ps
+            docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml ps
