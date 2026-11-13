@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJECT_NAME:-jivo-production}
+name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME in the GitHub Environment}
 
 x-app-environment: &app-environment
     DB_CONNECTION: mysql

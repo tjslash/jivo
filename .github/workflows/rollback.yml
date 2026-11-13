@@ -28,6 +28,9 @@ jobs:
   rollback:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
 
     steps:
       - name: Roll back Docker image on server
@@ -36,19 +39,33 @@ jobs:
           IMAGE_TAG: ${{ inputs.image_tag }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           LIST_ONLY: ${{ inputs.list_only }}
+          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          envs: IMAGE_TAG,DEPLOY_PATH,LIST_ONLY
+          envs: IMAGE_TAG,DEPLOY_PATH,LIST_ONLY,COMPOSE_PROJECT_NAME
           script: |
             set -eu
 
             cd "$DEPLOY_PATH"
 
             if [ ! -f .env ] || [ ! -f .deploy.env ] || [ ! -f mysql-root-password ] || [ ! -f compose.production.yaml ]; then
-              echo "Production configuration is missing in $DEPLOY_PATH"
+              echo "Deployment configuration is missing in $DEPLOY_PATH"
+              exit 1
+            fi
+
+            case "$COMPOSE_PROJECT_NAME" in
+              ''|*[!a-z0-9_-]*|[!a-z0-9]*)
+                echo "Invalid COMPOSE_PROJECT_NAME: $COMPOSE_PROJECT_NAME"
+                exit 1
+                ;;
+            esac
+
+            RECORDED_COMPOSE_PROJECT_NAME="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .deploy.env | head -n 1)"
+            if [ -n "$RECORDED_COMPOSE_PROJECT_NAME" ] && [ "$RECORDED_COMPOSE_PROJECT_NAME" != "$COMPOSE_PROJECT_NAME" ]; then
+              echo "COMPOSE_PROJECT_NAME differs from the value recorded in .deploy.env"
               exit 1
             fi
 
@@ -82,10 +99,10 @@ jobs:
               exit 1
             fi
 
-            IMAGE_TAG="$TARGET_IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml pull
-            IMAGE_TAG="$TARGET_IMAGE_TAG" docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
+            IMAGE_TAG="$TARGET_IMAGE_TAG" docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml pull
+            IMAGE_TAG="$TARGET_IMAGE_TAG" docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml up -d --remove-orphans --wait --wait-timeout 120
 
-            printf 'IMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$TARGET_IMAGE_TAG" "$CURRENT_IMAGE_TAG" > .deploy.env.tmp
+            printf 'COMPOSE_PROJECT_NAME=%s\nIMAGE_NAME=%s\nIMAGE_TAG=%s\nPREVIOUS_IMAGE_TAG=%s\n' "$COMPOSE_PROJECT_NAME" "$(sed -n 's/^IMAGE_NAME=//p' .deploy.env | head -n 1)" "$TARGET_IMAGE_TAG" "$CURRENT_IMAGE_TAG" > .deploy.env.tmp
             mv .deploy.env.tmp .deploy.env
 
-            docker compose --env-file .env --env-file .deploy.env -f compose.production.yaml ps
+            docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env --env-file .deploy.env -f compose.production.yaml ps
